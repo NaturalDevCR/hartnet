@@ -153,7 +153,7 @@ The bundled sample uses documentation-only address `192.0.2.30`.
 
 ```sh
 uv venv .venv-ha --python 3.14
-uv pip install --python .venv-ha/bin/python -e . pytest-homeassistant-custom-component==0.13.373
+uv pip install --python .venv-ha/bin/python -e . -r tests/requirements-ha.txt
 .venv-ha/bin/pytest tests/test_homeassistant.py -q
 docker build -t hartnet:dev apps/hartnet
 ```

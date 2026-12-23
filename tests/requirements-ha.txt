@@ -1,0 +1,3 @@
+pytest-homeassistant-custom-component==0.13.373
+# The HA 2026.10 test harness patches habluetooth.util.recover_adapter.
+habluetooth==7.1.2
