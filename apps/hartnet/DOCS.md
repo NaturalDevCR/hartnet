@@ -10,6 +10,22 @@
 6. Use host `127.0.0.1`, port `8099` and the same token. The app uses host networking.
 7. Stop the previous sender and review every slot before enabling output.
 
+### Upgrading to 0.5
+
+Stop output and check dimmer and color ranges before upgrading. The engine now honors the
+configured minimum and maximum while on, including at brightness zero. Off values are independent.
+For nodes sharing the same IP, port and universe, align FPS, refresh, frame length and output mode.
+Conflicting settings prevent startup. Update the HACS component and restart HA to enable
+per-universe subscription availability.
+
+### Backups
+
+Settings → **Back up project and values** downloads the patch and all fixture targets.
+Keep the file private because it includes network addresses. To restore, stop output, choose
+**Restore backup**, check the file and fixture count, then save. The installation ID is retained.
+Restoring leaves output stopped even if the source was active. Verify the patch before restarting
+output. The advanced editor also offers a smaller export with only the project mapping.
+
 The app saves a versioned project/runtime envelope in `/data/project.json`. This internal file
 contains both the mapping and accepted values/output intent; use the UI export for portable
 project JSON. `/data/project.previous.json` preserves the state preceding a project edit.

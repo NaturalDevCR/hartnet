@@ -13,7 +13,7 @@ from . import VERSION
 from .engine import Engine
 from .legacy import import_legacy
 from .model import ValidationError, empty_project, export_profiles, require, validate_project
-from .storage import atomic_save, document, durable_save, load_document
+from .storage import FORMAT, atomic_save, document, durable_save, load_document
 
 STATIC = Path(__file__).parent / "static"
 ENGINE = web.AppKey("engine", Engine)
@@ -24,8 +24,8 @@ def create_app(data_path, token, *, dev=False, project=None, bind_port=6454):
     require(dev or isinstance(token, str) and len(token) >= 16, "Set api_token to at least 16 characters")
     path = Path(data_path)
     runtime = None
-    raw = json.loads(path.read_text()) if path.exists() else None
-    if raw is not None:
+    if path.exists():
+        raw = json.loads(path.read_text())
         saved_project, runtime = load_document(raw)
         require(project is None or project == saved_project, "Existing project differs from supplied project")
         project = saved_project
@@ -88,7 +88,7 @@ def create_app(data_path, token, *, dev=False, project=None, bind_port=6454):
         require(isinstance(body, dict), "Expected a JSON object")
         return body
 
-    async def commit(candidate):
+    async def commit(candidate, restored=None):
         require(not engine.output_requested, "Stop output before changing configuration")
         require(isinstance(candidate, dict), "Invalid project")
         candidate = deepcopy(candidate)
@@ -96,7 +96,10 @@ def create_app(data_path, token, *, dev=False, project=None, bind_port=6454):
         candidate["id"] = app[ENGINE].project["id"]
         validated = validate_project(candidate)
         staged = Engine(validated)
-        staged.carry_states_from(engine)
+        if restored is None:
+            staged.carry_states_from(engine)
+        else:
+            staged.restore_runtime(restored)
         await durable_save(path, document(validated, staged.states, False), backup=True)
         engine.load(validated)
         engine.states = staged.states
@@ -105,6 +108,22 @@ def create_app(data_path, token, *, dev=False, project=None, bind_port=6454):
         body = await object_body(request)
         async with app[LOCK]:
             await commit(body)
+        return await snapshot(request)
+
+    async def backup(request):
+        return web.json_response(
+            document(engine.project, engine.states, False),
+            headers={"Content-Disposition": 'attachment; filename="hartnet-backup.json"'},
+        )
+
+    async def restore_backup(request):
+        # Runtime values can be larger than the portable project alone.
+        body = await object_body(request.clone(client_max_size=32_000_000))
+        require(body.get("format") == FORMAT, "Invalid storage format")
+        async with app[LOCK]:
+            require(not engine.output_requested, "Stop output before changing configuration")
+            project, runtime = await asyncio.to_thread(load_document, body)
+            await commit(project, {**runtime, "output_enabled": False})
         return await snapshot(request)
 
     async def legacy_preview(request):
@@ -170,8 +189,11 @@ def create_app(data_path, token, *, dev=False, project=None, bind_port=6454):
         body = await object_body(request)
         target = str(IPv4Address(body.get("target", "")))
         async with app[LOCK]:
-            result = await app[ENGINE].discover(target)
-        return web.json_response(result)
+            await engine.begin_discovery(target)
+        # Commands and emergency stops can proceed while replies arrive.
+        await asyncio.sleep(3)
+        engine.expire_discovered()
+        return web.json_response(list(engine.discovered.values()))
 
     async def index(request):
         return web.FileResponse(STATIC / "index.html")
@@ -189,6 +211,8 @@ def create_app(data_path, token, *, dev=False, project=None, bind_port=6454):
     app.router.add_get("/api/info", info)
     app.router.add_get("/api/state", snapshot)
     app.router.add_put("/api/project", save_project)
+    app.router.add_get("/api/backup", backup)
+    app.router.add_post("/api/backup", restore_backup)
     app.router.add_post("/api/legacy/preview", legacy_preview)
     app.router.add_get("/api/profiles", profiles)
     app.router.add_post("/api/profiles", import_profiles)

@@ -14,6 +14,16 @@ jobs:
       - run: ruff check apps custom_components tests scripts
       - run: pytest -q
       - run: docker build -t hartnet:test apps/hartnet
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -e . playwright
+      - run: python -m playwright install --with-deps chromium
+      - run: python scripts/check_ui.py
   homeassistant:
     runs-on: ubuntu-latest
     steps:

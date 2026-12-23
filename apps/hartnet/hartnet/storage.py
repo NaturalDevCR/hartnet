@@ -7,6 +7,7 @@ import asyncio
 import json
 import os
 import tempfile
+from contextlib import suppress
 from copy import deepcopy
 from pathlib import Path
 
@@ -26,10 +27,34 @@ def atomic_write(path, payload):
             stream.write(payload)
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(temporary, path)
+        # Keep the previous inode until the replacement's directory entry is durable.
+        # A failed directory sync must not leave an unacknowledged output intent at path.
         directory = os.open(path.parent, os.O_RDONLY)
+        rollback = temporary + ".old"
         try:
-            os.fsync(directory)
+            existed = path.exists()
+            if existed:
+                os.link(path, rollback)
+            try:
+                os.replace(temporary, path)
+            except OSError:
+                if existed:
+                    os.unlink(rollback)
+                raise
+            try:
+                os.fsync(directory)
+            except OSError:
+                if existed:
+                    os.replace(rollback, path)
+                else:
+                    path.unlink()
+                with suppress(OSError):
+                    os.fsync(directory)
+                raise
+            if existed:
+                # Cleanup cannot change the result of an already durable commit.
+                with suppress(OSError):
+                    os.unlink(rollback)
         finally:
             os.close(directory)
     finally:

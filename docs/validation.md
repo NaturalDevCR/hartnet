@@ -70,3 +70,14 @@ uses only explicitly configured destinations. No full-controller certification i
 The 0.4 browser smoke check passes in English/Spanish at 1440/390/320px, including saving subscription
 mode offline and recovering it after reload, with zero DMX frames. Ruff passes. The Docker build was
 not rerun locally because the Docker daemon was unavailable; the existing CI build remains required.
+
+## Output and recovery checks (0.5)
+
+Regression tests cover shared destination frames, conflicting sender settings, light limits and
+off values, independent transitions, unchanged frame reuse, directory sync failure after replacement,
+stopping during discovery, offline restore and per-universe HA availability. Playwright starts a
+temporary app on loopback and exercises profile renames, 16-bit limits, deferred updates while
+editing, and backup download and restore. This suite runs separately in GitHub Actions.
+
+These checks use test data and simulated or loopback destinations. Physical gateway testing
+and installation on a live Supervisor remain separate checks.

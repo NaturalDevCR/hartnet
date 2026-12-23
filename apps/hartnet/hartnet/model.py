@@ -143,6 +143,7 @@ def validate_project(project):
         keys(node, "id name host port max_fps refresh_every full_universe output_mode", "node")
         name(node.get("name"), "node.name")
         try:
+            require(isinstance(node["host"], str), "host: IPv4 address required")
             ip = IPv4Address(node["host"])
         except (KeyError, ValueError, TypeError) as err:
             raise ValidationError("host: IPv4 address required") from err
@@ -157,7 +158,8 @@ def validate_project(project):
         require(type(node.get("full_universe", True)) is bool, "full_universe: boolean required")
         require(node.get("output_mode", "manual") in ("manual", "subscribed"), "Invalid output mode")
     profiles = {p["id"]: validate_profile(p) for p in project["profiles"]}
-    nodes = {n["id"] for n in project["nodes"]}
+    nodes = {n["id"]: n for n in project["nodes"]}
+    policies = {}
     occupied = {}
     for fixture in project["fixtures"]:
         keys(fixture, "id name node_id profile_id universe start_channel", "fixture")
@@ -166,13 +168,24 @@ def validate_project(project):
         require(fixture.get("profile_id") in profiles, "Profile does not exist")
         integer(fixture.get("universe"), 0, 32767, "universe")
         integer(fixture.get("start_channel"), 1, 512, "start_channel")
+        node = nodes[fixture["node_id"]]
+        destination = (node["host"], node.get("port", 6454), fixture["universe"])
+        policy = (
+            node.get("max_fps", 25),
+            node.get("refresh_every", 1),
+            node.get("full_universe", True),
+            node.get("output_mode", "manual"),
+        )
+        require(
+            policies.setdefault(destination, policy) == policy,
+            "Nodes sharing a destination and universe require identical output settings",
+        )
         for control in profiles[fixture["profile_id"]]["controls"]:
             for offset in control["slots"]:
                 channel = fixture["start_channel"] + offset - 1
                 require(channel <= 512, f"{fixture['name']}: exceeds channel 512")
                 # Two node records pointing at the same endpoint are still one physical patch.
-                node = next(n for n in project["nodes"] if n["id"] == fixture["node_id"])
-                address = (node["host"], node.get("port", 6454), fixture["universe"], channel)
+                address = (*destination, channel)
                 require(
                     address not in occupied,
                     f"Overlap in universe {fixture['universe']}, channel {channel}",

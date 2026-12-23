@@ -69,10 +69,16 @@ the controller's own local address. Delayed replies are bounded/coalesced and ca
 Manual mode sends no automatic management traffic. This does not implement network-wide dynamic
 routing, all Art-Net management packets, or full Art-Net 4 conformance.
 
+Node aliases with matching output settings share one frame, FPS limiter and sequence counter per
+IP, UDP port and universe. Static frames are cached until a command changes that universe.
+Continuous controls have independent fades. Only universes with active fades need ongoing rendering.
+The three-second explicit discovery response window runs outside the mutation lock.
+
 Project edits require stopped output. A single versioned envelope stores the validated project,
 all accepted fixture targets and output intent. Temporary-file write, file fsync, atomic replacement
 and directory fsync precede acknowledgement and publication to the sender. Disk IO runs outside
-the event loop; the API serializes mutations. Per-frame fades do not write to storage.
+the event loop. The API serializes mutations. A temporary hard link keeps the old file available
+for rollback if directory sync fails after replacement. Per-frame fades do not write to storage.
 
 Startup validates the whole document before restoring any state or creating a sender task. Legacy
 project-only files migrate without inventing runtime values. Invalid/unsupported state fails closed.
@@ -95,6 +101,10 @@ is `static/es.json`; repository documentation and default diagnostic messages us
 `hartnet-profiles` version 1 includes only relative profiles, without node addresses, universes,
 start channels, tokens or HA data. Full project backup is a separate action. Imports validate
 versions and reject conflicting profile IDs.
+
+Authenticated GET /api/backup exports the project and target states with output disabled.
+POST /api/backup validates the versioned document, preserves the local installation ID and
+commits all values in a single transaction while stopped. Neither operation starts a sender.
 
 A future community library must preserve provenance, attribution, review/versioning and source
 licenses. OFL/GDTF need explicit adapters; their collections are not redistributed here.

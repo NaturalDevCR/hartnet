@@ -145,3 +145,34 @@ async def test_generic_number_select_switch(
     frame = next(iter(app[ENGINE].frames().values()))
     assert frame[:8] == bytes([0x12, 150, 255, 17, 0, 0, 0, 0x34])
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_availability_by_subscription(
+    hass, enable_custom_integrations, socket_enabled, aiohttp_client, tmp_path, sample_patch
+):
+    from test_subscriptions import node_reply
+
+    sample_patch["nodes"][0].update(host="127.0.0.1", port=19999, output_mode="subscribed")
+    sample_patch["fixtures"][0]["universe"] = 1
+    app = create_app(tmp_path / "project.json", TOKEN, project=sample_patch, bind_port=0)
+    client = await aiohttp_client(app)
+    engine = app[ENGINE]
+    await engine.start()
+    entry = MockConfigEntry(
+        domain="hartnet",
+        title="HartNet",
+        unique_id=sample_patch["id"],
+        data={"host": "127.0.0.1", "port": client.port, "token": TOKEN},
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    try:
+        engine.receive(node_reply(output=1), ("127.0.0.1", 6454))
+        await entry.runtime_data.async_refresh()
+        assert sorted(s.state for s in hass.states.async_all("light")) == ["off"] + ["unavailable"] * 3
+        engine.receive(node_reply(output=None), ("127.0.0.1", 6454))
+        await entry.runtime_data.async_refresh()
+        assert all(s.state == "unavailable" for s in hass.states.async_all("light"))
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)

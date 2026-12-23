@@ -62,12 +62,21 @@ class HartNetEntity(CoordinatorEntity):
     def available(self):
         if not super().available or not self.coordinator.data.get("output_enabled"):
             return False
+        data = self.coordinator.data
+        project = data["project"]
+        fixture = next((f for f in project["fixtures"] if f["id"] == self.fixture_id), None)
+        if (
+            not fixture
+            or fixture["profile_id"] != self.profile["id"]
+            or self.profile not in project["profiles"]
+        ):
+            return False
+        node = next(n for n in project["nodes"] if n["id"] == fixture["node_id"])
+        if node.get("output_mode") != "subscribed":
+            return True
         return any(
-            f["id"] == self.fixture_id
-            and (self.control_id is None or any(c["id"] == self.control_id for c in p["controls"]))
-            for f in self.coordinator.data["project"]["fixtures"]
-            for p in self.coordinator.data["project"]["profiles"]
-            if p["id"] == f["profile_id"] and p == self.profile
+            record["active"] and record["node_id"] == node["id"] and record["universe"] == fixture["universe"]
+            for record in data.get("subscriptions", [])
         )
 
     @property

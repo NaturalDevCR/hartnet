@@ -1,19 +1,24 @@
 """Local UI smoke check. Never activates DMX or sends discovery packets."""
 
+import asyncio
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
+from aiohttp.test_utils import TestServer
+from hartnet.server import create_app
 from playwright.sync_api import expect, sync_playwright
 
 OUTPUT = Path(__file__).resolve().parents[1] / "test-results"
 OUTPUT.mkdir(exist_ok=True)
-with sync_playwright() as playwright:
-    browser = playwright.chromium.launch(
-        executable_path="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless=True
-    )
+
+
+def check_ui(playwright, base):
+    chrome = Path("/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+    browser = playwright.chromium.launch(executable_path=str(chrome) if chrome.exists() else None)
     page = browser.new_page(viewport={"width": 1440, "height": 1100}, device_scale_factor=1)
     errors = []
     page.on("pageerror", lambda err: errors.append(str(err)))
-    page.goto("http://127.0.0.1:8099")
+    page.goto(base)
     page.locator("#language").select_option("en")
     page.get_by_role("button", name="Import configuration").click()
     page.get_by_role("button", name="Load example configuration").click()
@@ -32,13 +37,45 @@ with sync_playwright() as playwright:
     control.press("Tab")
     page.wait_for_function("document.querySelector('#inspector input[type=number]').value === '87'")
     # External HA/API changes appear in the open inspector on the next poll.
-    snapshot = page.request.get("http://127.0.0.1:8099/api/state").json()
+    snapshot = page.request.get(f"{base}/api/state").json()
     speed = next(f for f in snapshot["project"]["fixtures"] if f["name"] == "Example Derby 1 Speed")
     response = page.request.post(
-        f"http://127.0.0.1:8099/api/fixtures/{speed['id']}/command", data={"values": {"number_1": 93}}
+        f"{base}/api/fixtures/{speed['id']}/command", data={"values": {"number_1": 93}}
     )
     assert response.ok
     expect(page.locator("#inspector input[type=number]")).to_have_value("93", timeout=7000)
+    # A poll while editing must defer the update until focus leaves the field.
+    control.focus()
+    with page.expect_response(lambda response: response.url.endswith("/api/state")):
+        response = page.request.post(
+            f"{base}/api/fixtures/{speed['id']}/command", data={"values": {"number_1": 94}}
+        )
+        assert response.ok
+    expect(control).to_have_value("93")
+    control.blur()
+    expect(control).to_have_value("94", timeout=7000)
+    page.locator('[data-tab="settings"]').click()
+    with page.expect_download() as download:
+        page.get_by_role("button", name="Back up project and values").click()
+    backup = download.value.path()
+    page.locator('[data-tab="fixtures"]').click()
+    page.locator(".equipment-row").nth(3).click()
+    page.locator("#inspector [data-edit-profile]").click()
+    page.locator('#editor input[name="name"]').fill("Renamed speed")
+    page.get_by_role("button", name="Save changes").click()
+    page.locator("#editor").wait_for(state="hidden")
+    expect(control).to_have_value("94")
+    with page.expect_response(lambda response: response.url.endswith("/command")):
+        control.fill("0")
+        control.press("Tab")
+    page.locator('[data-tab="settings"]').click()
+    page.locator("#backup-file").set_input_files(backup)
+    page.get_by_role("button", name="Save changes").click()
+    page.locator("#editor").wait_for(state="hidden")
+    restored = page.request.get(f"{base}/api/state").json()
+    assert restored["states"][speed["id"]]["values"]["number_1"] == 94
+    assert restored["project"] == snapshot["project"] and not restored["output_requested"]
+
     page.get_by_role("button", name="Universe patch").click()
     assert page.locator(".slot").count() == 512
     assert page.locator(".slot.used").count() == 26
@@ -47,7 +84,7 @@ with sync_playwright() as playwright:
     page.locator('#editor input[name="name"]').fill("Generic pan 16 bit")
     page.locator('[data-field="slots"]').fill("1,8")
     page.locator("#editor summary").click()
-    page.locator('[data-field="max"]').fill("65535")
+    expect(page.locator('[data-field="max"]')).to_have_value("65535", timeout=1500)
     page.get_by_role("button", name="Save changes").click()
     page.locator("#editor").wait_for(state="hidden")
     page.get_by_role("heading", name="Generic pan 16 bit").wait_for()
@@ -82,7 +119,7 @@ with sync_playwright() as playwright:
     page.locator('#editor select[name="output_mode"]').select_option("subscribed")
     page.get_by_role("button", name="Save changes").click()
     page.locator("#editor").wait_for(state="hidden")
-    snapshot = page.request.get("http://127.0.0.1:8099/api/state").json()
+    snapshot = page.request.get(f"{base}/api/state").json()
     assert snapshot["project"]["nodes"][0]["output_mode"] == "subscribed"
     assert not snapshot["output_requested"] and snapshot["frames_sent"] == 0
     page.reload()
@@ -106,7 +143,23 @@ with sync_playwright() as playwright:
     assert not errors, errors
     assert page.locator("#stat-frames").inner_text() == "0"
     browser.close()
-print(
-    "UI passed: English/Spanish, persistence, user data, import, patch, controls, "
-    "profile editor, 1440/390/320px; zero DMX packets."
-)
+
+
+def run_browser(base):
+    with sync_playwright() as playwright:
+        check_ui(playwright, base)
+
+
+async def main():
+    with TemporaryDirectory() as tmp:
+        app = create_app(Path(tmp) / "project.json", "", dev=True, bind_port=0)
+        async with TestServer(app, host="127.0.0.1") as server:
+            await asyncio.to_thread(run_browser, str(server.make_url("/")).rstrip("/"))
+    print(
+        "UI passed: EN/ES, persistence, imports, patch, controls, profiles, backup and restore, "
+        "1440/390/320px, zero DMX packets."
+    )
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

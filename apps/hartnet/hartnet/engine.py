@@ -64,6 +64,17 @@ class Engine:
             }
             for f in self.project["fixtures"]
         }
+        self.nodes = {n["id"]: n for n in self.project["nodes"]}
+        self._groups = {}
+        self._fixture_keys = {}
+        owners = {}
+        for fixture in self.fixtures.values():
+            node = self.nodes[fixture["node_id"]]
+            destination = (node["host"], node.get("port", PORT), fixture["universe"])
+            key = owners.setdefault(destination, (node["id"], fixture["universe"]))
+            self._groups.setdefault(key, []).append(fixture)
+            self._fixture_keys[fixture["id"]] = key
+        self._frame_cache = {}
         self.fades = {}
         self._last_frames = {}
         self._last_sent = {}
@@ -136,12 +147,13 @@ class Engine:
     def _poll_subscribers(self, now):
         self.expire_discovered(now)
         endpoints = {}
-        nodes = {n["id"]: n for n in self.project["nodes"]}
-        for fixture in self.project["fixtures"]:
-            node = nodes[fixture["node_id"]]
+        if not self.subscription_mode:
+            return
+        for node_id, universe in self._groups:
+            node = self.nodes[node_id]
             if node.get("output_mode") == "subscribed":
                 endpoint = node["host"], node.get("port", PORT)
-                endpoints.setdefault(endpoint, set()).add(fixture["universe"])
+                endpoints.setdefault(endpoint, set()).add(universe)
         for endpoint, universes in endpoints.items():
             if now - self._last_poll.get(endpoint, float("-inf")) < POLL_INTERVAL:
                 continue
@@ -201,17 +213,29 @@ class Engine:
             command = {**state, "values": {k: v for k, v in values.items() if k in editable}}
             validated[fixture_id], _ = self.prepare_command(fixture_id, command)
         require(not runtime["output_enabled"] or self.fixtures, "Saved output requires fixtures")
+        self._frame_cache.clear()
+        self.fades.clear()
         self.states = validated
         self.output_requested = runtime["output_enabled"]
 
     def carry_states_from(self, previous):
         # Names, units and device metadata do not change the stored DMX meaning.
         def signature(profile):
-            return {
-                c["id"]: {k: v for k, v in c.items() if k not in {"name", "unit"}}
-                for c in profile["controls"]
-            }
+            result = {}
+            for c in profile["controls"]:
+                normalized = {
+                    "min": 0,
+                    "max": 256 ** len(c["slots"]) - 1,
+                    "default": 0,
+                    "off_value": 0,
+                    "curve": "linear",
+                    "scale_by_brightness": True,
+                    **c,
+                }
+                result[c["id"]] = {k: v for k, v in normalized.items() if k not in {"name", "unit"}}
+            return result
 
+        self._frame_cache.clear()
         for fixture_id, fixture in self.fixtures.items():
             old = previous.fixtures.get(fixture_id)
             if old and all(
@@ -281,18 +305,29 @@ class Engine:
     def apply_command(self, fixture_id, state, transition):
         fixture = self.fixtures[fixture_id]
         now = time.monotonic()
-        previous = self.render_fixture(fixture, now)
+        before = self._targets(fixture)
+        current = self.render_fixture(fixture, now)
         self.states[fixture_id] = state
-        self.fades.pop(fixture_id, None)
-        if transition:
-            self.fades[fixture_id] = (now, transition, previous, self.render_fixture(fixture, now))
+        after = self._targets(fixture)
+        fades = self.fades.get(fixture_id, {})
+        for control in self.controls(fixture):
+            key = control["id"]
+            if before[key] == after[key]:
+                continue
+            fades.pop(key, None)
+            if transition and (control["kind"] in LIGHT_KINDS or control["kind"] == "number"):
+                fades[key] = (now, transition, current[key], after[key])
+        if fades:
+            self.fades[fixture_id] = fades
+        else:
+            self.fades.pop(fixture_id, None)
+        self._frame_cache.pop(self._fixture_keys[fixture_id], None)
 
     def command(self, fixture_id, command):
         state, transition = self.prepare_command(fixture_id, command)
         self.apply_command(fixture_id, state, transition)
 
-    def render_fixture(self, fixture, now=None):
-        now = time.monotonic() if now is None else now
+    def _targets(self, fixture):
         state = self.states[fixture["id"]]
         colors = {
             c["id"]: value for c, value in zip(self.color_controls(fixture), state["color"], strict=True)
@@ -311,39 +346,50 @@ class Engine:
                     )
                     if kind != "dimmer" and control.get("scale_by_brightness", True):
                         level *= state["brightness"] / 255
-                    value = round(level ** CURVES[control.get("curve", "linear")] * maximum)
+                    low, high = control.get("min", 0), control.get("max", maximum)
+                    value = round(low + level ** CURVES[control.get("curve", "linear")] * (high - low))
             else:
                 value = state["values"][control["id"]]
             result[control["id"]] = value
-        fade = self.fades.get(fixture["id"])
-        if fade:
-            started, duration, before, target = fade
-            amount = min(1, (now - started) / duration)
-            for control in self.controls(fixture):
-                key = control["id"]
-                if control["kind"] in LIGHT_KINDS or control["kind"] == "number":
-                    result[key] = round(before[key] + (target[key] - before[key]) * amount)
-            if amount >= 1:
-                self.fades.pop(fixture["id"], None)
         return result
 
-    def frames(self):
-        frames, lengths = {}, {}
-        for fixture in self.project["fixtures"]:
-            key = fixture["node_id"], fixture["universe"]
-            frame = frames.setdefault(key, bytearray(512))
-            values = self.render_fixture(fixture)
+    def render_fixture(self, fixture, now=None):
+        now = time.monotonic() if now is None else now
+        result = self._targets(fixture)
+        fades = self.fades.get(fixture["id"])
+        if fades:
+            for key, (started, duration, before, target) in list(fades.items()):
+                amount = min(1, max(0, (now - started) / duration))
+                result[key] = round(before + (target - before) * amount)
+                if amount >= 1:
+                    del fades[key]
+            if not fades:
+                del self.fades[fixture["id"]]
+        return result
+
+    def _frame(self, key):
+        if key in self._frame_cache:
+            return self._frame_cache[key]
+        frame = bytearray(512)
+        length = 0
+        fading = False
+        now = time.monotonic()
+        for fixture in self._groups[key]:
+            values = self.render_fixture(fixture, now)
+            fading |= fixture["id"] in self.fades
             for control in self.controls(fixture):
                 data = values[control["id"]].to_bytes(len(control["slots"]), "big")
                 for offset, byte in zip(control["slots"], data, strict=True):
                     slot = fixture["start_channel"] + offset - 2
                     frame[slot] = byte
-                    lengths[key] = max(lengths.get(key, 0), slot + 1)
-        nodes = {n["id"]: n for n in self.project["nodes"]}
-        return {
-            key: bytes(frame if nodes[key[0]].get("full_universe", True) else frame[: lengths[key]])
-            for key, frame in frames.items()
-        }
+                    length = max(length, slot + 1)
+        result = bytes(frame if self.nodes[key[0]].get("full_universe", True) else frame[:length])
+        if not fading:
+            self._frame_cache[key] = result
+        return result
+
+    def frames(self):
+        return {key: self._frame(key) for key in self._groups}
 
     async def open_socket(self):
         if self.transport is None:
@@ -387,16 +433,12 @@ class Engine:
             self.transport.close()
             self.transport = None
 
-    async def discover(self, target):
+    async def begin_discovery(self, target):
         # Discovery is explicit and does not change the output patch or enable DMX.
         await self.open_socket()
         self.transport.sendto(art_poll(bottom=0, top=32767), (target, PORT))
-        await asyncio.sleep(3)
-        self.expire_discovered()
-        return list(self.discovered.values())
 
     async def _run(self):
-        nodes = {n["id"]: n for n in self.project["nodes"]}
         sequences = {}
         retry_delay = 0.5
         retries, failures = {}, {}
@@ -408,10 +450,10 @@ class Engine:
                 await self.open_socket()
                 now = time.monotonic()
                 self._poll_subscribers(now)
-                for key, frame in self.frames().items():
+                for key in self._groups:
                     if now < retries.get(key, (0, 0.5))[0]:
                         continue
-                    node = nodes[key[0]]
+                    node = self.nodes[key[0]]
                     if node.get("output_mode") == "subscribed" and not self.subscribed(node, key[1]):
                         # Resubscription must send a fresh first frame even with refresh=0.
                         self._last_frames.pop(key, None)
@@ -421,6 +463,7 @@ class Engine:
                     refresh = node.get("refresh_every", 1)
                     if elapsed < 1 / node.get("max_fps", 25):
                         continue
+                    frame = self._frame(key)
                     if frame == self._last_frames.get(key) and not (refresh and elapsed >= refresh):
                         continue
                     sequence = sequences.get(key, 0) % 255 + 1
