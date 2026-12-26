@@ -11,8 +11,12 @@
   "services": {
     "recall_position": {
       "name": "Recall position",
-      "description": "Move both heads to a saved position and apply its lighting settings.",
+      "description": "Apply a saved position to the lights in this plan.",
       "fields": {
+        "plan": {
+          "name": "Plan ID",
+          "description": "Copy the ID from Edit plan. Defaults to the main plan."
+        },
         "config_entry_id": {
           "name": "HartNet installation",
           "description": "Choose the installation if you have more than one."
@@ -31,6 +35,10 @@
       "name": "Play program",
       "description": "Start a saved program with its timing and repeat settings.",
       "fields": {
+        "plan": {
+          "name": "Plan ID",
+          "description": "Copy the ID from Edit plan. Defaults to the main plan."
+        },
         "config_entry_id": {
           "name": "HartNet installation",
           "description": "Choose the installation if you have more than one."

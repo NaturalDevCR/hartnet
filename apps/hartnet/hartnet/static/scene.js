@@ -1,3 +1,4 @@
+import { drawStructure } from "./structures.js";
 import { ray, beamRadius } from "./aim.js";
 
 export const accents = ["#46e2fe", "#ca91ff"];
@@ -30,7 +31,7 @@ export function draw(canvas, stage, look, view) {
   }
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.clearRect(0, 0, W, H);
-  const { width: w, depth: d, diameter, cx, cy, trussHeight: truss } = stage;
+  const { width: w, depth: d } = stage;
   const top = view.top,
     a = top ? 0 : view.azimuth,
     b = top ? Math.PI / 2 : view.elevation;
@@ -39,14 +40,15 @@ export function draw(canvas, stage, look, view) {
     sb = Math.sin(b),
     cb = Math.cos(b);
   const maxZ = Math.max(
-    truss,
+    0,
+    ...stage.structures.map((s) => s.z),
     ...stage.heads.map((h) => h.height),
     ...look.map((l) => l.z),
     ...view.markers.map((l) => l.z),
   );
   const spanX = w * Math.abs(ca) + d * Math.abs(sa),
     spanY = (d * Math.abs(ca) + w * Math.abs(sa)) * sb + maxZ * cb;
-  const k = Math.min((W - 40) / spanX, (H - 122) / spanY) * view.scale;
+  const k = Math.min((W - (top ? 64 : 40)) / spanX, (H - (top ? 160 : 122)) / spanY) * view.scale;
   const midX = W / 2 + view.dx,
     midY = H / 2 + 6 + (maxZ * cb * k) / 2 + view.dy;
   const p = (x, y, z = 0) => [
@@ -133,7 +135,7 @@ export function draw(canvas, stage, look, view) {
       ],
       y % 1 ? "#213044" : "#304055",
     );
-  for (const zone of [...stage.zones, ...(view.draft ? [view.draft] : [])]) {
+  for (const zone of [...stage.zones, ...(view.draft?.shape ? [view.draft] : [])]) {
     const { x, y, w, h, shape } = zone;
     line(
       shape === "rect"
@@ -147,7 +149,7 @@ export function draw(canvas, stage, look, view) {
     if (zone.name) label(p(x + w / 2, y + h / 2), zone.name.slice(0, 24), "#a9bed2", "#142031cf", 10);
   }
   // Mark the horizontal plane used for clicking at an elevated Z.
-  const targetZ = look[view.index].z;
+  const targetZ = look[view.index]?.z ?? 0;
   if (!top && targetZ > 0) {
     line(
       floor.map((pt) => [...pt, targetZ]),
@@ -160,28 +162,15 @@ export function draw(canvas, stage, look, view) {
   }
   if (top) {
     const step = Math.max(1, Math.ceil(50 / k));
-    for (let x = 0; x <= w; x += step) label(p(x, 0), String(x), "#9aafc9", "#111d2b", 10);
-    for (let y = step; y <= d; y += step) label(p(0, y), String(y), "#9aafc9", "#111d2b", 10);
+    for (let x = 0; x <= w; x += step)
+      label([p(x, 0)[0], p(x, 0)[1] - 14], String(x), "#9aafc9", "#111d2b", 10);
+    for (let y = step; y <= d; y += step)
+      label([p(0, y)[0] - 13, p(0, y)[1]], String(y), "#9aafc9", "#111d2b", 10);
   }
-  const ring = (r, z, n) => circle((u, v) => [cx + r * u, cy + r * v, z], n);
-  const r = diameter / 2,
-    tube = Math.min(0.14, r * 0.08);
-  line(ring(r, 0), "#657d964d", null, 1, [4, 4]);
-  if (!top) {
-    const n = 48;
-    const upper = ring(r, truss, n),
-      lower = ring(r, truss - tube * 1.9, n);
-    for (let i = 0; i < n; i++) {
-      line([upper[i], lower[i], upper[i + 1]], "#627489", null, 1.1);
-      line([lower[i], upper[i], lower[i + 1]], "#425368", null, 0.8);
-    }
-    line(ring(r - tube, truss), "#586d85", null, 1.5);
-    for (const z of [truss, truss - tube * 1.9]) {
-      line(ring(r, z), "#080e17", null, 4);
-      line(ring(r, z), "#7e92ac", null, 2);
-      line(ring(r, z + 0.018), "#becfe1", null, 0.6);
-    }
-  }
+  const drawing = { line, dot, p, top, label, k };
+  for (const item of stage.structures) drawStructure(item, drawing);
+  if (view.draft?.kind) drawStructure(view.draft, drawing, true);
+  if (view.anchor) dot(p(view.anchor.x, view.anchor.y), 5, "#77f2cf", "#141e29", 2);
   for (const [i, h] of stage.heads.entries()) {
     const l = look[i],
       dir = ray(h, l),
@@ -291,16 +280,6 @@ export function draw(canvas, stage, look, view) {
         const [u, v] = p(h.x + Math.sin(az), h.y - Math.cos(az), h.height);
         ctx.rotate(Math.atan2(v - y, u - x) - Math.PI / 2);
       }
-      if (h.mount === "ceiling")
-        path(
-          [
-            [0, -10],
-            [0, p(h.x, h.y, truss)[1] - y],
-          ],
-          "#8797ad",
-          null,
-          3,
-        );
       path(
         [
           [-12, -11],

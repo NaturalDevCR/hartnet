@@ -1,5 +1,8 @@
 recall_position:
   fields:
+    plan:
+      selector:
+        text:
     config_entry_id:
       selector:
         config_entry:
@@ -20,6 +23,9 @@ recall_position:
 
 play_program:
   fields:
+    plan:
+      selector:
+        text:
     config_entry_id:
       selector:
         config_entry:

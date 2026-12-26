@@ -43,6 +43,7 @@ def exercise(base):
         def stage():
             return page.request.get(base + "/api/stage").json()["stage"]
 
+        button("example").click()
         expect(button("calibrate")).to_be_visible()
         assert stage() is None
         for width in [320, 390, 810, 850, 1100, 1400]:
@@ -63,6 +64,7 @@ def exercise(base):
         data = stage()
         assert len(data["positions"]) == 4 and all(head["zoom"] == 255 for head in data["look"])
         button("draw").click()
+        button("pen:rect").click()
         bounds = page.locator("#map").bounding_box()
         x, y = bounds["x"] + bounds["width"] / 2, bounds["y"] + bounds["height"] / 2
         page.mouse.move(x, y)
@@ -73,6 +75,7 @@ def exercise(base):
         field("shape").select_option("ellipse")
         save()
         assert stage()["zones"][-1]["shape"] == "ellipse"
+        button("done").click()
         button("s0").click()
         button("calibrate").click()
         page.locator("summary").click()
@@ -119,6 +122,7 @@ def exercise(base):
         button("language").click()
         expect(button("calibrate")).to_contain_text("Calibrate")
         example = json.loads((OUTPUT.parent / "examples/motion.json").read_text())
+        example["fixtures"][-1]["universe"] = 9
         assert page.request.put(base + "/api/project", data=example).ok
         page.reload()
         button("bind").click()
@@ -150,8 +154,83 @@ def exercise(base):
         field("extras").check()
         save()
         assert stage()["positions"][-1]["extras"][-1]["command"]["values"]["program"] == 0
-        assert not errors, errors
         assert not posts, posts
+        original = stage()
+        button("newPlan").click()
+        field("name").fill("Terrace")
+        field("template").select_option("room")
+        button("universe:2").click()
+        expect(field("member0")).to_be_checked()
+        expect(field("member7")).not_to_be_checked()
+        button("universe:9").click()
+        expect(field("member7")).to_be_checked()
+        button("none").click()
+        field("member0").check()
+        with page.expect_event("load"):
+            page.locator("footer .main").click()
+        pid = page.locator("#plan").input_value()
+        assert pid != "main"
+
+        def area():
+            return page.request.get(base + "/api/stage?plan=" + pid).json()["stage"]
+
+        assert area()["members"] == ["par1"]
+        assert len(area()["structures"]) == 4 and area()["heads"] == []
+        button("draw").click()
+        for width in [320, 390, 810, 1400]:
+            page.set_viewport_size({"width": width, "height": 930})
+            assert page.evaluate("document.documentElement.scrollWidth<=window.innerWidth")
+        for kind in ("wall", "frame", "bar", "ring", "triangle", "tower"):
+            button("pen:" + kind).click()
+            page.locator("#map").click(position={"x": 370, "y": 220})
+            if kind != "tower":
+                page.locator("#map").click(position={"x": 540, "y": 360})
+            if kind == "frame":
+                field("mount").select_option("floor")
+            save()
+            assert area()["structures"][-1]["kind"] == kind
+        button("pen:edit").click()
+        page.locator("#map").click(position={"x": 370, "y": 220})
+        field("name").fill("Renamed")
+        save()
+        assert any(item["name"] == "Renamed" for item in area()["structures"])
+        ring = area()["structures"][-3]
+        page.once("dialog", lambda d: d.accept())
+        button("deleteObject:" + ring["id"]).click()
+        expect(button("object:" + ring["id"])).to_have_count(0)
+        assert len(area()["structures"]) == 9
+        button("3d").click()
+        button("lights").click()
+        expect(page.locator("#fixture option")).to_have_count(1)
+        button("paint:ff355e").click()
+        button("capture").click()
+        field("name").fill("Beach")
+        save()
+        assert area()["positions"][0]["extras"][0]["id"] == "par1"
+        assert stage() == original
+        with page.expect_event("load"):
+            page.locator("#plan").select_option("main")
+        expect(button("calibrate")).to_be_visible()
+        button("newPlan").click()
+        field("name").fill("Booth")
+        field("member4").check()
+        field("member7").check()
+        with page.expect_event("load"):
+            page.locator("footer .main").click()
+        expect(button("calibrate")).to_be_visible()
+        expect(button("both")).to_have_count(0)
+        expect(page.locator("#plans small")).to_contain_text("U2 · U9")
+        single = page.locator("#plan").input_value()
+        blank = page.request.get(base + "/api/stage?plan=" + single).json()["stage"]
+        assert not blank["structures"] and len(blank["heads"]) == 1
+        button("room").click()
+        page.once("dialog", lambda d: d.accept())
+        with page.expect_event("load"):
+            button("deletePlan").click()
+        expect(page.locator("#plan")).to_have_value("main")
+        assert stage() == original
+        assert posts == [base + "/api/plans"] * 2
+        assert not errors, errors
         browser.close()
 
 

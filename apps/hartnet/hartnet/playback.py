@@ -96,8 +96,13 @@ class Playback:
         for i, step in enumerate(steps):
             keys(step, "commands hold", "motion step")
             hold, commands = step.get("hold", 0), step.get("commands")
-            require(type(hold) in (int, float) and 0 <= hold <= 999, "Hold must be 0–999 seconds")
-            require(isinstance(commands, dict) and 1 <= len(commands) <= 32, "Expected 1–32 heads per step")
+            require(
+                type(hold) in (int, float) and 0 <= hold <= (1998 if extra_ids else 999),
+                "Hold must be 0–999 seconds",
+            )
+            require(
+                isinstance(commands, dict) and 1 <= len(commands) <= 32, "Expected 1–32 fixtures per step"
+            )
             duration = 0
             for key, command in commands.items():
                 require(
@@ -141,7 +146,7 @@ class Playback:
         keys(body, "signature position transition" if "position" in body else "signature program", "recall")
         require(stage is not None, "Save a stage before recalling a cue")
         fixtures = [head["fixture"] for head in stage["heads"]]
-        require(all(fixtures), "Link both heads before recalling a cue")
+        require(all(fixtures), "Link the heads before recalling a cue")
         require(body.get("signature") == stage["signature"], "Patch changed. Check stage bindings.")
         positions = {item["id"]: item for item in stage["positions"]}
         extra_ids = set()
@@ -153,6 +158,10 @@ class Playback:
                 light = {field: look[field] for field in ("on", "brightness", "color")}
                 values = {k: v for k, v in look.items() if k not in light and k != "z"}
                 commands[key] = {**light, "values": values, "transition": fade}
+            if not fixtures:
+                require(type(fade) in (int, float) and 0 <= fade <= 999, "Invalid fade")
+                # Non-moving profiles use discrete controls. Preserve the step duration.
+                hold += fade
             for extra in positions[position].get("extras", []):
                 key = extra["id"]
                 require(key in self.engine.fixtures and key not in fixtures, "Unknown or duplicate fixture")

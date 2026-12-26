@@ -409,3 +409,57 @@ async def test_example_show_offline_and_mixed_recall(aiohttp_client, tmp_path):
     assert engine.states["kinta2"]["values"]["laser"] == 0
     assert engine.states["sentinel2"]["values"]["zoom"] == 20
     assert (await client.post(STOP, headers=HEADERS, json={})).status == 200
+
+
+async def test_plan_isolation_legacy_migration_and_headless_playback(live, rig, tmp_path):
+    client, engine, signature = live
+    legacy = dict(stage=stage_data(signature), revision="original")
+    path = tmp_path / "project.stage.json"
+    await asyncio.to_thread(path.write_text, json.dumps(legacy))
+    key = rig["fixtures"][0]["id"]
+    plan = dict(
+        version=1,
+        name="Terrace",
+        width=9,
+        depth=4,
+        heads=[],
+        look=[],
+        members=[key],
+        lights=[dict(id=key, x=0, y=3, z=0)],
+        zones=[],
+        programs=[],
+        signature=signature,
+        structures=[dict(id="wall", kind="wall", mount="floor", name="North", x=0, y=0, x2=9, y2=0, z=3)],
+        positions=[
+            dict(id="a", name="Scene", look=[], extras=[dict(id=key, command={"values": {"mode": 150}})])
+        ],
+    )
+    assert (await client.post("/api/plans", json=dict(stage=plan))).status == 401
+    created = await client.post("/api/plans", headers=HEADERS, json=dict(stage=plan))
+    assert created.status == 200
+    result = await created.json()
+    pid = result["id"]
+    route = "/api/stage?plan=" + pid
+    listing = await (await client.get("/api/plans", headers=HEADERS)).json()
+    assert [p["id"] for p in listing["plans"]] == ["main", pid]
+    assert await (await client.get("/api/stage", headers=HEADERS)).json() == legacy
+    payload = await (await client.get(route, headers=HEADERS)).json()
+    assert payload["stage"] == plan
+    for mutate in [
+        lambda p: p.update(members=["left"]),
+        lambda p: p["structures"][0].update(x2=12),
+        lambda p: p["structures"][0].update(x2=0),
+        lambda p: p["structures"][0].update(kind="invalid"),
+        lambda p: p["positions"][0]["extras"][0].update(id="left"),
+    ]:
+        invalid = json.loads(json.dumps(payload))
+        mutate(invalid["stage"])
+        assert (await client.put(route, headers=HEADERS, json=invalid)).status == 400
+    body = dict(signature=signature, position="a", plan=pid, transition=0)
+    assert (await client.post("/api/motion/recall", headers=HEADERS, json=body)).status == 200
+    assert engine.states[key]["values"]["mode"] == 150
+    assert engine.states["left"]["values"]["pan"] == 32768
+    assert (await client.delete(route, headers=HEADERS, json=dict(revision="original"))).status == 409
+    assert (await client.delete(route, headers=HEADERS, json=dict(revision=result["revision"]))).status == 200
+    assert (await client.post("/api/motion/recall", headers=HEADERS, json=body)).status == 400
+    assert await (await client.get("/api/stage", headers=HEADERS)).json() == legacy

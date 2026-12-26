@@ -194,7 +194,7 @@ def create_app(data_path, token, *, dev=False, project=None, bind_port=6454):
     async def motion_recall(request):
         body = await object_body(request)
         async with app[LOCK]:
-            saved = await asyncio.to_thread(read_stage)
+            saved = await asyncio.to_thread(read_stage, body.pop("plan", "main"))
             if "revision" in body:
                 require(body.pop("revision") == saved["revision"], "Stage changed in another window")
             await playback.recall(body, saved["stage"])

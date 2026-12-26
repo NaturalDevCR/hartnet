@@ -224,6 +224,11 @@ async def test_motion_actions(hass, socket_enabled, aiohttp_client, tmp_path, sa
     try:
         await invoke("recall_position", position="a", transition=0)
         assert engine.states["left"]["values"]["zoom"] == 174
+        source["positions"][0]["look"][0]["zoom"] = 91
+        result = await client.post("/api/plans", headers=headers, json=dict(stage=source))
+        linked_plan = (await result.json())["id"]
+        await invoke("recall_position", position="a", plan=linked_plan, transition=0)
+        assert engine.states["left"]["values"]["zoom"] == 91
         with pytest.raises(ServiceValidationError):
             await invoke("recall_position", position="missing")
         await invoke("play_program", program="ab", config_entry_id=entry.entry_id)

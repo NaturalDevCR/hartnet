@@ -11,8 +11,12 @@
   "services": {
     "recall_position": {
       "name": "Aplicar posición",
-      "description": "Mueve ambas cabezas a una posición guardada y aplica sus ajustes de iluminación.",
+      "description": "Aplica una posición guardada a las luces del plano.",
       "fields": {
+        "plan": {
+          "name": "ID del plano",
+          "description": "Copia el ID en Editar plano. Si se omite, se usa el principal."
+        },
         "config_entry_id": {
           "name": "Instalación de HartNet",
           "description": "Elige la instalación si tienes más de una."
@@ -31,6 +35,10 @@
       "name": "Reproducir programa",
       "description": "Inicia un programa guardado con sus tiempos y ajustes de repetición.",
       "fields": {
+        "plan": {
+          "name": "ID del plano",
+          "description": "Copia el ID en Editar plano. Si se omite, se usa el principal."
+        },
         "config_entry_id": {
           "name": "Instalación de HartNet",
           "description": "Elige la instalación si tienes más de una."
@@ -57,7 +65,7 @@
       "message": "La app HartNet no indica compatibilidad con cabezas móviles. Comprueba la versión de la app."
     },
     "motion_rejected": {
-      "message": "HartNet rechazó la acción. Comprueba el ID guardado, la vinculación de ambas cabezas y la salida DMX."
+      "message": "HartNet rechazó la acción. Comprueba el ID guardado, los vínculos del plano y la salida DMX."
     },
     "motion_failed": {
       "message": "No se pudo confirmar la acción. Comprueba la app HartNet y su conexión."

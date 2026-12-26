@@ -12,8 +12,10 @@
 
 ### Light map
 
-Open **Light map** to place fixtures, edit controls and preview positions. Link both
-14-channel Sentinel Wash Q7Z ILS heads before recalling positions or running programs.
+Open **Light map** to place fixtures, edit controls and preview positions. Use **New plan**
+to select fixtures by universe or area, then **Draw** for walls, zones and truss.
+Confirm bindings in each plan before playback. The optional `plan` action field
+selects a plan by ID. Existing actions use `main` by default.
 The integration provides `hartnet.recall_position`, `hartnet.play_program` and
 `hartnet.stop_program`. Copy the ID from the position or program editor.
 Stopping cancels future steps and leaves the current target and effects in place.

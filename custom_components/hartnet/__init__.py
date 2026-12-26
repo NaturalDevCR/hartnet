@@ -24,12 +24,13 @@ _CUE_ID = probatio.All(str, probatio.Match(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,159}\
 _ENTRY = {probatio.Optional(ATTR_CONFIG_ENTRY_ID): str}
 _ACTIONS = {
     "recall_position": {
+        probatio.Optional("plan"): _CUE_ID,
         probatio.Required("position"): _CUE_ID,
         probatio.Optional("transition", default=1): probatio.All(
             probatio.Coerce(float), probatio.Range(min=0, max=999)
         ),
     },
-    "play_program": {probatio.Required("program"): _CUE_ID},
+    "play_program": {probatio.Optional("plan"): _CUE_ID, probatio.Required("program"): _CUE_ID},
     "stop_program": {},
 }
 

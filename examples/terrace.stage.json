@@ -1,0 +1,112 @@
+{
+  "revision": "sample-terrace",
+  "stage": {
+    "version": 1,
+    "signature": "",
+    "name": "Terraza",
+    "width": 12,
+    "depth": 8,
+    "heads": [],
+    "look": [],
+    "positions": [],
+    "programs": [],
+    "zones": [],
+    "lights": [
+      {
+        "id": "par1",
+        "x": 3.5,
+        "y": 4.7,
+        "z": 3.8
+      },
+      {
+        "id": "par2",
+        "x": 8.6,
+        "y": 4.7,
+        "z": 3.8
+      }
+    ],
+    "structures": [
+      {
+        "id": "object1",
+        "kind": "wall",
+        "name": "Pared 1",
+        "mount": "floor",
+        "x": 0,
+        "y": 0,
+        "x2": 12,
+        "y2": 0,
+        "z": 3
+      },
+      {
+        "id": "object2",
+        "kind": "wall",
+        "name": "Pared 2",
+        "mount": "floor",
+        "x": 12,
+        "y": 0,
+        "x2": 12,
+        "y2": 8,
+        "z": 3
+      },
+      {
+        "id": "object3",
+        "kind": "wall",
+        "name": "Pared 3",
+        "mount": "floor",
+        "x": 12,
+        "y": 8,
+        "x2": 0,
+        "y2": 8,
+        "z": 3
+      },
+      {
+        "id": "object4",
+        "kind": "wall",
+        "name": "Pared 4",
+        "mount": "floor",
+        "x": 0,
+        "y": 8,
+        "x2": 0,
+        "y2": 0,
+        "z": 3
+      },
+      {
+        "id": "object5",
+        "name": "Marco 1",
+        "kind": "frame",
+        "mount": "floor",
+        "x": 3.5,
+        "y": 2.1,
+        "x2": 8.6,
+        "y2": 4.7,
+        "z": 4
+      },
+      {
+        "id": "object6",
+        "name": "Pared 5",
+        "kind": "wall",
+        "mount": "floor",
+        "x": 2.9,
+        "y": 5.9,
+        "x2": 6.3,
+        "y2": 5.9,
+        "z": 3
+      },
+      {
+        "id": "object7",
+        "name": "Tramo 1",
+        "kind": "bar",
+        "mount": "hanging",
+        "x": 2.8,
+        "y": 3,
+        "x2": 2.8,
+        "y2": 5,
+        "z": 4
+      }
+    ],
+    "members": [
+      "par1",
+      "par2"
+    ]
+  }
+}

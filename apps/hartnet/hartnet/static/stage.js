@@ -1,3 +1,4 @@
+import { elementAt, shapes, normalize, snap, sketch, perimeter } from "./structures.js";
 import { api, download } from "./api.js";
 import { fixtures, markers, lightPanel, lightChanges, snapshot } from "./lights.js";
 import { $, escape as esc, option, maxOf } from "./controls.js";
@@ -183,6 +184,7 @@ function renderMap() {
 function redraw() {
   document.documentElement.lang = language();
   renderHeader();
+  renderPlans();
   renderTools();
   renderPanel();
   renderLibrary();
@@ -203,10 +205,18 @@ const position = (k) => stage.positions.find((p) => p.id === k);
 const program = () => stage.programs.find((p) => p.id === selectedProgram) || stage.programs[0];
 
 async function save(next) {
-  const data = await api("stage", "PUT", { revision, stage: next });
+  const data = await api(stagePath(), "PUT", { revision, stage: next });
   revision = data.revision;
   stage = next;
-  stage.lights ??= [];
+  all = scoped(stage);
+  if (lightId && !activeLight()) lightId = null;
+  if (view.index >= stage.heads.length) {
+    view.index = 0;
+    view.both = false;
+  }
+  const item = plans.find((p) => p.id === planId);
+  if (item) item.name = stage.name;
+  else plans.push({ id: planId, name: stage.name });
   redraw();
 }
 function modal(title, body, ok, callback) {
@@ -253,7 +263,7 @@ function renderTools() {
   )}</div>
  <div class="group">${tabs(
    [
-     ["aim", t("Apuntar", "Aim"), "target"],
+     ["aim", stage.heads.length ? t("Apuntar", "Aim") : t("Ver", "View"), "target"],
      ["draw", t("Dibujar", "Draw"), "edit"],
    ],
    view.mode,
@@ -271,7 +281,7 @@ function renderTools() {
     " × " +
     stage.depth +
     " m" +
-    (!revision ? t(" · Ejemplo", " · Example") : "");
+    (!revision ? t(" · Sin guardar", " · Unsaved") : "");
   $("#guide").textContent =
     view.mode === "placeLight"
       ? t("Toca el plano para ubicar el equipo", "Tap the map to place the fixture")
@@ -280,10 +290,20 @@ function renderTools() {
         : view.mode === "place"
           ? t("Toca el plano para situar la base S", "Tap to place S") + (view.index + 1)
           : view.mode === "draw"
-            ? t("Arrastra para dibujar una zona.", "Drag to draw a zone.")
-            : view.top
-              ? t("Toca o arrastra para apuntar.", "Tap or drag to aim.")
-              : t("Toca para apuntar · Arrastra para girar", "Tap to aim · Drag to orbit");
+            ? pen === "edit"
+              ? t("Toca un elemento", "Tap an element")
+              : shapes[pen][0] +
+                " · " +
+                (view.anchor
+                  ? t("Marca el final", "Tap end")
+                  : pen === "tower"
+                    ? t("Toca el plano", "Tap the map")
+                    : t("Dos puntos o arrastra", "Tap twice or drag"))
+            : !stage.heads.length
+              ? t("Elige una luz o dibuja", "Pick a light or draw")
+              : view.top
+                ? t("Toca o arrastra para apuntar.", "Tap or drag to aim.")
+                : t("Toca para apuntar · Arrastra para girar", "Tap to aim · Drag to orbit");
 }
 function range(key, label, value, max = 255, out = value) {
   return `<label class="range">${label}<output id="out-${key}">${out}</output><input type="range" data-key="${key}" min="0" max="${max}" value="${value}"></label>`;
@@ -304,8 +324,35 @@ function info() {
   return `X ${spot.x.toFixed(2)} · Y ${spot.y.toFixed(2)} · Z ${l.z} m <br>${t("Haz estimado", "Estimated beam")} Ø ${diameter.toFixed(2)} m`;
 }
 function renderPanel() {
+  if (view.mode === "draw") {
+    $("aside").innerHTML = designPanel();
+    return;
+  }
+  if (!revision && !lightId && !stage.heads.length) {
+    $("aside").innerHTML = `<h2>${t("Crea tu primer plano", "Create your first plan")}</h2>
+    <p>${t("Empieza con las medidas del área y elige un universo o luces individuales. Puedes añadir paredes y estructuras después.", "Enter the size of the area and pick a universe or individual lights. Add walls and structures when ready.")}</p>
+    ${btn("newPlan", t("Nuevo plano", "New plan"), "plus", "main")}
+    ${btn("example", t("Probar con un ejemplo", "Try an example"), "cube")}`;
+    return;
+  }
+  if (!stage.heads.length && !lightId) {
+    $("aside").innerHTML = `<h2>${esc(stage.name)}</h2>
+    <p>${t("Dibuja las paredes y las estructuras en 2D. Cambia a 3D para comprobar las alturas.", "Draw walls and trusses in 2D. Switch to 3D to check heights.")}</p>
+    ${btn("draw", t("Dibujar paredes y truss", "Draw walls and truss"), "edit", "main")}
+    ${btn("members", t("Elegir equipos", "Select fixtures"), "tune")}
+    ${activePosition && position(activePosition) ? btn("send", t("Enviar posición", "Send position"), "send") : ""}
+    <div class="objects">${all.map((f, i) => btn("pick:" + i, esc(fixtureName(f)), "power", "flat")).join("")}</div>`;
+    return;
+  }
   if (lightId) {
-    $("aside").innerHTML = lightPanel(activeLight(), all, drafts.get(lightId), btn, range);
+    $("aside").innerHTML = lightPanel(
+      activeLight(),
+      all,
+      drafts.get(lightId),
+      btn,
+      range,
+      stage.heads.length,
+    );
     return;
   }
   const l = current();
@@ -334,11 +381,13 @@ function renderPanel() {
   $("aside").innerHTML =
     `<div class="row"><h2>Sentinel Wash <small>Q7Z ILS</small></h2>${tool("power", "power", t("Encendido", "Power"), l.on ? "on" : "")}</div>
  <div class="group heads">${tabs(
-   [
-     ["s0", "Sentinel 1"],
-     ["s1", "Sentinel 2"],
-     ["both", t("Ambas", "Both")],
-   ],
+   stage.heads.length === 1
+     ? [["s0", "Sentinel 1"]]
+     : [
+         ["s0", "Sentinel 1"],
+         ["s1", "Sentinel 2"],
+         ["both", t("Ambas", "Both")],
+       ],
    view.both ? "both" : "s" + view.index,
  )}</div>
  <div class="row">${btn("target", `<span id="coords">${info()}</span>`, "target", "flat coords")}${btn("calibrate", t("Calibrar", "Calibrate"), "tune")}</div>
@@ -365,7 +414,7 @@ function renderLibrary() {
  ${shelf === "positions" ? btn("capture", t("Nueva", "New"), "plus", "flat") : btn("newProgram", t("Nuevo programa", "New program"), "plus", "flat")}</div>
  ${
    shelf === "positions"
-     ? `<div class="cards">${stage.positions.map((pos, i) => `<article class="${activePosition === pos.id ? "chosen" : ""}"><button data-do="load:${pos.id}"><canvas width="150" height="98" aria-hidden="true"></canvas><span>${esc(pos.name)}<small>${pos.look.map((l) => Math.round(zoomAngle(l.zoom)) + "°").join(" / ") + (pos.extras?.length ? " · +" + pos.extras.length : "")}</small></span></button>${tool("edit:" + pos.id, "edit", t("Editar", "Edit"), "flat")}</article>`).join("")}</div>`
+     ? `<div class="cards">${stage.positions.map((pos, i) => `<article class="${activePosition === pos.id ? "chosen" : ""}"><button data-do="load:${pos.id}"><canvas width="150" height="98" aria-hidden="true"></canvas><span>${esc(pos.name)}<small>${pos.look.length ? pos.look.map((l) => Math.round(zoomAngle(l.zoom)) + "°").join(" / ") + (pos.extras?.length ? " · +" + pos.extras.length : "") : t("Luces", "Lights") + " · " + pos.extras.length}</small></span></button>${tool("edit:" + pos.id, "edit", t("Editar", "Edit"), "flat")}</article>`).join("")}</div>`
      : p
        ? `<div class="program"><select id="program" aria-label="${t("Programa", "Program")}">${stage.programs.map((pg) => option(pg.id, pg.name, p.id)).join("")}</select>
  ${tool("editProgram", "edit", t("Editar", "Edit"))}${btn("preview", playing ? t("Parar", "Stop") : t("Simular", "Preview"), playing ? "stop" : "play", "main")}
@@ -374,6 +423,21 @@ function renderLibrary() {
  }`;
   document.querySelectorAll("article canvas").forEach((c, i) => {
     const ctx = c.getContext("2d");
+    const cues = stage.positions[i];
+    if (!cues.look.length) {
+      const states = new Map();
+      for (const { id, command } of cues.extras) {
+        const base = state.states[id];
+        if (base) states.set(id, { ...base, ...command, values: { ...base.values, ...command.values } });
+      }
+      for (const light of markers(stage, all, state.states, states, null)) {
+        if (!states.has(light.id)) continue;
+        ctx.fillStyle = light.brightness ? light.color : "#354559";
+        ctx.beginPath();
+        ctx.arc((light.x * 150) / stage.width, (light.y * 98) / stage.depth, 9, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+    }
     stage.positions[i].look.forEach((l, j) => {
       const pt = where(stage.heads[j], l);
       if (!pt || l.macro) return;
@@ -391,59 +455,271 @@ function renderLibrary() {
 const copy = () => structuredClone(stage);
 const numbers = (obj, keys) => Object.fromEntries(keys.split(" ").map((k) => [k, Number(obj[k])]));
 const apply = t("Guardar", "Save");
-function room() {
-  const s = stage;
+let planId,
+  plans = [],
+  patch = [],
+  pen = "wall",
+  magnet = true;
+const stagePath = () => "stage?plan=" + encodeURIComponent(planId);
+function scoped(s) {
+  return s.members ? patch.filter((f) => s.members.includes(f.id)) : patch;
+}
+function renderPlans() {
+  const universes = [...new Set(all.map((f) => f.universe))].sort((a, b) => a - b).map((n) => "U" + n);
+  $("#plans").innerHTML =
+    `<label>${icon("stage")}<select id="plan" aria-label="${t("Plano", "Plan")}">${plans.length ? plans.map((p) => option(p.id, p.name, planId)).join("") : option("main", stage.name, "main")}</select></label>
+ <small>${universes.length ? universes.join(" · ") : t("Sin equipos", "No fixtures")}</small>
+ ${btn("members", t("Equipos", "Fixtures") + " · " + all.length, "tune")}
+ ${btn("newPlan", t("Nuevo plano", "New plan"), "plus", "main")}`;
+  const bar = $("#palette");
+  bar.hidden = view.mode !== "draw";
+  bar.innerHTML = bar.hidden
+    ? ""
+    : btn("pen:edit", t("Editar", "Edit"), "edit", pen === "edit" ? "on" : "") +
+      Object.entries(shapes)
+        .map(([key, [name, path]]) =>
+          btn(
+            "pen:" + key,
+            `<svg viewBox="0 0 24 24"><path d="${path}"/></svg>` + name,
+            "",
+            pen === key ? "on" : "",
+          ),
+        )
+        .join("") +
+      btn("done", t("Listo", "Done"), "check", "main");
+}
+function gotoPlan(key) {
+  const dest = new URL(location.href);
+  dest.searchParams.set("plan", key);
+  location.assign(dest.href);
+}
+$("#plans").onchange = (e) => {
+  if (e.target.id === "plan") {
+    endPreview();
+    gotoPlan(e.target.value);
+  }
+};
+function membersForm(existing) {
+  const chosen = new Set(existing ? scoped(stage).map((f) => f.id) : []);
+  const universes = [...new Set(patch.map((f) => f.universe))].sort((a, b) => a - b);
+  return `<div class="pick"><div class="row"><h3>${t("Luces del plano", "Plan fixtures")}</h3><small id="count"></small></div>
+ <div class="chips">${universes.map((u) => btn("universe:" + u, "U" + u)).join("")}${patch.length ? btn("none", t("Ninguna", "None"), "", "flat") : ""}</div>
+ <p>${patch.length ? t("Toca un universo para marcar o quitar sus luces. Puedes combinar equipos de distintas áreas.", "Tap a universe to toggle its lights or pick individual fixtures.") : t("Puedes añadir luces después de configurar los equipos en HartNet.", "Add lights later after patching fixtures in HartNet.")}</p>
+ <div class="fixture-list">${patch.map((f, i) => check("member" + i, esc(fixtureName(f)), chosen.has(f.id))).join("")}</div>
+ </div>`;
+}
+function countMembers() {
+  const form = $("form");
+  const selected = patch.filter((f, i) => form.elements["member" + i].checked);
+  $("#count").textContent = selected.length + " / " + patch.length;
+  for (const b of document.querySelectorAll(".pick [data-do^='universe:']")) {
+    const u = +b.dataset.do.split(":")[1];
+    b.classList.toggle(
+      "on",
+      patch.every((f, i) => f.universe !== u || form.elements["member" + i].checked),
+    );
+  }
+}
+function toggleGroup(arg) {
+  const rows = patch.flatMap((f, i) =>
+    arg === undefined || f.universe === +arg ? [$("form").elements["member" + i]] : [],
+  );
+  const on = arg !== undefined && rows.some((el) => !el.checked);
+  for (const el of rows) el.checked = on;
+  countMembers();
+}
+function planForm(existing = false) {
+  const w = existing ? stage.width : 12,
+    d = existing ? stage.depth : 8;
   modal(
-    t("Espacio y truss", "Room & truss"),
-    `${titleField(s.name)}
- <p>${t("Medidas en metros. El origen está arriba a la izquierda en 2D. Ajusta los valores de ejemplo antes de vincular.", "Metres from the top left in 2D. Replace the sample dimensions before linking.")}</p>
- <div class="grid">${field("width", t("Ancho", "Width"), s.width, 1)}${field("depth", t("Fondo", "Depth"), s.depth, 1)}
- ${field("diameter", t("Diámetro del truss", "Truss diameter"), s.diameter, 0.1)}${field("trussHeight", t("Altura del truss", "Truss height"), s.trussHeight, 0.1)}
- ${field("cx", t("Centro X", "Center X"), s.cx)}${field("cy", t("Centro Y", "Center Y"), s.cy)}</div>
- ${check("align", t("Centrar truss y colocar las dos bases en extremos opuestos", "Center truss and place both pivots at opposite ends"), false)}
- <p>${t("El truss y los equipos tienen coordenadas independientes. Ajusta cada eje en Calibrar.", "Truss and heads have independent coordinates. Set each pivot in Calibrate.")}</p>
- <h3>${t("Zonas", "Zones")}</h3><div class="chips">${s.zones.map((z) => btn("zone:" + z.id, esc(z.name), "edit")).join("")}</div>
- <div class="chips">${btn("export", t("Exportar mapa", "Export map"))}<label>${t("Importar sin vínculos", "Import unlinked")}<input type="file" name="file" accept=".json"></label></div>`,
+    existing ? t("Equipos del plano", "Plan fixtures") : t("Nuevo plano", "New plan"),
+    (existing
+      ? ""
+      : titleField("") +
+        `<div class="grid">${field("width", t("Ancho (m)", "Width (m)"), w, 1)}${field("depth", t("Fondo (m)", "Depth (m)"), d, 1)}</div>
+ <label>${t("Punto de partida", "Start with")}<select name="template">${option("empty", t("Plano en blanco", "Blank plan"), true)}${option("room", t("Sala con cuatro paredes", "Room with four walls"))}</select></label>
+ <div id="wallHeight" hidden>${field("height", t("Altura de paredes (m)", "Wall height (m)"), 3, 0.1)}</div>`) +
+      membersForm(existing) +
+      `<p>${t("Las Sentinel compatibles se pueden calibrar en 3D. El resto de los equipos se controla desde sus marcadores.", "Calibrate compatible Sentinel heads in 3D and control other fixtures using their markers.")}</p>`,
+    existing ? apply : t("Crear plano", "Create plan"),
+    async (data) => {
+      const chosen = patch.filter((f, i) => data["member" + i]);
+      const members = chosen.map((f) => f.id);
+      const next = existing
+        ? copy()
+        : {
+            version: 1,
+            signature: "",
+            name: data.name.trim(),
+            width: +data.width,
+            depth: +data.depth,
+            heads: [],
+            look: [],
+            positions: [],
+            programs: [],
+            zones: [],
+            lights: [],
+            structures: data.template === "room" ? perimeter(+data.width, +data.depth, +data.height, id) : [],
+          };
+      if (existing && next.positions.some((p) => p.extras?.some((e) => !members.includes(e.id))))
+        throw Error(
+          t(
+            "Hay posiciones que usan esas luces. Edita las posiciones antes de quitarlas.",
+            "Edit positions using those fixtures before removing them.",
+          ),
+        );
+      next.members = members;
+      next.lights = next.lights.filter((l) => members.includes(l.id));
+      const targets = chosen.filter((f) => motion.compatible.includes(f.id)).slice(0, 2);
+      const remains = next.heads.filter((h) => members.includes(h.fixture));
+      if (
+        existing &&
+        next.positions.length &&
+        next.heads.some((h) => h.fixture && !members.includes(h.fixture))
+      )
+        throw Error(
+          t(
+            "Hay posiciones que usan estas cabezas. Desvincúlalas o crea otro plano.",
+            "Saved positions use these heads. Unlink them or create another plan.",
+          ),
+        );
+      if (!next.positions.length) {
+        const base = example();
+        const old = next.heads;
+        const oldLook = next.look;
+        next.heads = [];
+        next.look = [];
+        const ordered = [
+          ...remains.map((h) => h.fixture),
+          ...targets.map((f) => f.id).filter((k) => !remains.some((h) => h.fixture === k)),
+        ].slice(0, 2);
+        for (const [i, key] of ordered.entries()) {
+          const idx = old.findIndex((h) => h.fixture === key);
+          const h =
+            idx >= 0
+              ? old[idx]
+              : { ...base.heads[i], x: next.width * (i ? 0.75 : 0.25), y: next.depth / 2, fixture: key };
+          next.heads.push(h);
+          next.look.push(idx >= 0 ? oldLook[idx] : { ...base.look[i], pan: 32768, tilt: 32768, on: false });
+        }
+      }
+      if (!existing || JSON.stringify(stage.members) !== JSON.stringify(members)) next.signature = "";
+      if (existing) {
+        await save(next);
+        location.reload();
+        return;
+      }
+      const result = await api("plans", "POST", { stage: next });
+      gotoPlan(result.id);
+    },
+  );
+  if (!existing) {
+    const template = $('[name="template"]');
+    template.onchange = () => ($("#wallHeight").hidden = template.value !== "room");
+    $('[name="name"]').placeholder = t("Ej. Terraza", "e.g. Terrace");
+  }
+  $(".pick").onchange = countMembers;
+  countMembers();
+}
+function room() {
+  modal(
+    t("Editar plano", "Edit plan"),
+    titleField(stage.name) +
+      `<div class="grid">${field("width", t("Ancho (m)", "Width (m)"), stage.width, 1)}${field("depth", t("Fondo (m)", "Depth (m)"), stage.depth, 1)}</div>
+ ${btn("draw", t("Paredes, truss y zonas", "Walls, truss and zones"), "edit")}
+ <code>${t("ID del plano", "Plan ID")} · ${esc(planId)}</code>
+ <div class="chips">${btn("export", t("Exportar mapa", "Export map"))}<label>${t("Importar sin vínculos", "Import unlinked")}<input type="file" name="file" accept=".json"></label></div>
+ ${revision ? btn("deletePlan", t("Eliminar plano", "Delete plan"), "", "danger") : ""}`,
     apply,
     async (data) => {
       if (data.file?.size) {
-        const imported = JSON.parse(await data.file.text());
+        const imported = normalize(JSON.parse(await data.file.text()));
         imported.signature = "";
         imported.heads.forEach((h) => (h.fixture = ""));
-        if (!confirm(t("¿Reemplazar el mapa y sus programas?", "Replace the map and its programs?"))) return;
+        if (!confirm(t("¿Reemplazar el plano y sus programas?", "Replace the plan and its programs?")))
+          return;
         await save(imported);
         location.reload();
         return;
       }
-      const next = {
-        ...copy(),
-        ...numbers(data, "width depth diameter trussHeight cx cy"),
-        name: data.name.trim(),
-      };
-      if (data.align) {
-        next.cx = next.width / 2;
-        next.cy = next.depth / 2;
-        next.heads.forEach((h, i) => {
-          h.x = next.cx + ((i ? 1 : -1) * next.diameter) / 2;
-          h.y = next.cy;
-        });
-      }
+      const next = { ...copy(), ...numbers(data, "width depth"), name: data.name.trim() };
       if (
-        next.diameter > Math.min(next.width, next.depth) ||
-        Math.min(next.cx, next.cy, next.width - next.cx, next.depth - next.cy) < next.diameter / 2 - 1e-8
-      )
-        throw Error(t("Centra el truss dentro del espacio.", "Center the truss within the room."));
-      if (
-        next.lights.some((h) => h.x > next.width || h.y > next.depth) ||
-        next.heads.some((h) => h.x > next.width || h.y > next.depth) ||
+        [...next.lights, ...next.heads, ...next.structures].some(
+          (h) => Math.max(h.x, h.x2 ?? 0) > next.width || Math.max(h.y, h.y2 ?? 0) > next.depth,
+        ) ||
         next.zones.some((z) => z.x + z.w > next.width || z.y + z.h > next.depth)
       )
         throw Error(
-          t(
-            "Ajusta las zonas y los cabezales antes de reducir el espacio.",
-            "Move zones and heads before shrinking the room.",
-          ),
+          t("Hay elementos fuera de las nuevas dimensiones.", "Some items would fall outside the plan."),
         );
+      await save(next);
+    },
+  );
+}
+function designPanel() {
+  const rows = [...stage.structures, ...stage.zones];
+  const how =
+    pen === "edit"
+      ? t(
+          "Toca una línea o el borde de una forma para moverla, cambiar sus medidas o quitarla.",
+          "Tap a line or an outline to reposition, resize or remove it.",
+        )
+      : pen === "tower"
+        ? t("Toca el punto de apoyo de la torre.", "Tap the base of the tower.")
+        : pen === "wall" || pen === "bar"
+          ? t(
+              "Marca dos extremos o arrastra. Las líneas se ajustan a los extremos cercanos.",
+              "Tap two endpoints or drag. Lines snap to nearby ends.",
+            )
+          : t("Marca dos esquinas o arrastra en diagonal.", "Tap two corners or drag diagonally.");
+  return `<div class="row"><h2>${pen === "edit" ? t("Editar", "Edit") : shapes[pen][0]}</h2>${btn("done", t("Terminar", "Finish"), "check", "on")}</div><p>${how}</p>
+ ${check("snap", t("Ajustar a la cuadrícula (10 cm)", "Snap to grid (10 cm)"), magnet)}
+ ${btn("outline", t("Añadir cuatro paredes", "Add four walls"), "plus")}
+ <div class="row"><h3>${t("Elementos", "Elements")} · ${rows.length}</h3>${view.anchor ? btn("undo", t("Cancelar punto", "Cancel point"), "close", "flat") : ""}</div>
+ <div class="objects">${rows.map((o) => `<div>${btn((o.kind ? "object:" : "zone:") + o.id, esc(o.name), "edit", "flat")}${tool((o.kind ? "deleteObject:" : "deleteZone:") + o.id, "close", t("Eliminar", "Delete"), "danger")}</div>`).join("")}</div>`;
+}
+function structure(item) {
+  const { kind } = item,
+    line = kind === "wall" || kind === "bar",
+    single = kind === "tower";
+  let index = 1;
+  while (stage.structures.some((o) => o.name === shapes[kind][0] + " " + index)) index++;
+  const name = item.name || shapes[kind][0] + " " + index;
+  modal(
+    shapes[kind][0],
+    titleField(name) +
+      `<div class="grid">${field("x", line ? "X₁ (m)" : "X (m)", item.x, 0, stage.width)}${field("y", line ? "Y₁ (m)" : "Y (m)", item.y, 0, stage.depth)}
+ ${single ? "" : line ? field("x2", "X₂ (m)", item.x2, 0, stage.width) + field("y2", "Y₂ (m)", item.y2, 0, stage.depth) : field("w", kind === "ring" ? t("Diámetro (m)", "Diameter (m)") : t("Ancho (m)", "Width (m)"), round(item.x2 - item.x), 0.01) + (kind === "ring" ? "" : field("h", t("Fondo (m)", "Depth (m)"), round(item.y2 - item.y), 0.01))}
+ ${field("z", t("Altura (m)", "Height (m)"), item.z, 0.1)}
+ ${kind === "wall" || single ? "" : `<label>${t("Montaje", "Mount")}<select name="mount">${option("hanging", t("Suspendido", "Suspended"), item.mount)}${option("floor", t("Con apoyos en suelo", "Ground supported"), item.mount)}</select></label>`}</div>
+ ${!line && !single ? t("<p>X e Y corresponden a la esquina superior izquierda.</p>", "<p>X and Y mark the top left corner.</p>") : ""}
+ ${item.id ? btn("deleteObject:" + item.id, t("Eliminar", "Delete"), "", "danger") : ""}`,
+    apply,
+    async (data) => {
+      const next = copy(),
+        { x, y, z } = numbers(data, "x y z");
+      const x2 = single ? x : line ? +data.x2 : round(x + Number(data.w));
+      const y2 = single ? y : line ? +data.y2 : round(y + Number(data.h ?? data.w));
+      if (x2 > stage.width || y2 > stage.depth)
+        throw Error(t("El elemento sale del plano.", "Outside the plan."));
+      if (line && x === x2 && y === y2) throw Error(t("Separa los extremos.", "Separate the endpoints."));
+      const value = {
+        id: item.id || id(),
+        name: data.name.trim(),
+        kind,
+        mount: data.mount || "floor",
+        x,
+        y,
+        x2,
+        y2,
+        z,
+      };
+      if (item.id)
+        Object.assign(
+          next.structures.find((s) => s.id === item.id),
+          value,
+        );
+      else next.structures.push(value);
       await save(next);
     },
   );
@@ -475,7 +751,7 @@ function target() {
   modal(
     t("Punto de destino", "Target point"),
     `<p>${t("Altura Z sobre el suelo. X crece hacia la derecha e Y hacia abajo en 2D.", "Z above floor. In 2D, X increases right and Y down.")}</p>
- <div class="grid">${field("x", "X (m)", round(pt?.x >= 0 && pt.x <= stage.width ? pt.x : stage.cx), 0, stage.width)}${field("y", "Y (m)", round(pt?.y >= 0 && pt.y <= stage.depth ? pt.y : stage.cy), 0, stage.depth)}
+ <div class="grid">${field("x", "X (m)", round(pt?.x >= 0 && pt.x <= stage.width ? pt.x : stage.width / 2), 0, stage.width)}${field("y", "Y (m)", round(pt?.y >= 0 && pt.y <= stage.depth ? pt.y : stage.depth / 2), 0, stage.depth)}
  ${field("z", "Z (m)", l.z)}${field("fade", t("Transición DMX (s)", "DMX fade (s)"), fade, 0, 999)}</div>`,
     t("Apuntar", "Aim"),
     (data) => {
@@ -511,7 +787,7 @@ function calibration() {
  ${btn("place", t("Ubicar base en el plano 2D", "Place pivot on 2D map"), "stage")}
  <details><summary>${observed}</summary>
  <p>${t("Con la macro desactivada, apunta a una marca alejada del eje. Introduce la posición real del haz y los valores DMX que la producen.", "Disable macros, aim at a mark away from the axis and enter the observed spot and matching DMX values.")}</p>
- <div class="grid">${field("rx", "X (m)", round(Math.max(-200, Math.min(200, pt?.x ?? stage.cx))), -200, 200)}${field("ry", "Y (m)", round(Math.max(-200, Math.min(200, pt?.y ?? stage.cy))), -200, 200)}${field("rz", "Z (m)", l.z)}
+ <div class="grid">${field("rx", "X (m)", round(Math.max(-200, Math.min(200, pt?.x ?? stage.width / 2))), -200, 200)}${field("ry", "Y (m)", round(Math.max(-200, Math.min(200, pt?.y ?? stage.depth / 2))), -200, 200)}${field("rz", "Z (m)", l.z)}
  ${field("pan", "Pan", l.pan, 0, 65535, 1)}${field("tilt", "Tilt", l.tilt, 0, 65535, 1)}</div>
  ${btn("solve", observed, "target")}</details>
  <p>${t("Los valores DMX guardados se conservan. Revisa las posiciones después de calibrar.", "Saved DMX values stay fixed. Check positions after calibrating.")}</p>`,
@@ -557,10 +833,11 @@ function solve() {
   $("dialog details").open = false;
 }
 function bind() {
-  const options = state.project.fixtures.filter((f) => motion.compatible.includes(f.id));
+  const options = all.filter((f) => motion.compatible.includes(f.id));
   modal(
     t("Vincular equipos", "Link fixtures"),
-    `<p>${t("Usa el perfil Sentinel Wash Q7Z ILS de 14 canales en Equipos. Direcciones previstas en U2: 037 y 051. Vincular no envía DMX.", "Use the Sentinel Wash Q7Z ILS 14CH profile in Fixtures. Planned U2 addresses 037 and 051. Linking sends no DMX.")}</p>
+    `<p>${stage.heads.length ? t("Vincula las Sentinel de este plano con el perfil de 14 canales.", "Link the 14-channel Sentinel heads in this plan.") : t("Confirma los equipos que podrán usarse en las posiciones de este plano.", "Confirm the fixtures for this plan’s positions.")}</p>
+ <p>${all.map((f) => esc(fixtureName(f))).join("<br>")}</p>
  <a download href="static/chauvet-ils.json">SlimPAR + Sentinel + Kinta · JSON</a>
  <a download href="static/sentinel.json">${t("Descargar perfil para importar", "Download profile for import")}</a>
  ${stage.heads.map((h, i) => `<label>Sentinel ${i + 1}<select name="fixture${i}">${option("", t("Sin vínculo", "Unlinked"), h.fixture)}${options.map((f) => option(f.id, fixtureName(f), h.fixture)).join("")}</select></label>`).join("")}
@@ -570,7 +847,7 @@ function bind() {
       const next = copy();
       next.heads.forEach((h, i) => (h.fixture = data["fixture" + i]));
       lightId = null;
-      next.signature = next.heads.some((h) => h.fixture) ? state.motion_signature : "";
+      next.signature = next.heads.every((h) => h.fixture) ? state.motion_signature : "";
       await save(next);
     },
   );
@@ -587,18 +864,18 @@ function mergeExtras(draft, extras) {
 }
 function capture(pos) {
   const extras = all
-    .filter((f) => drafts.has(f.id) && !stage.heads.some((h) => h.fixture === f.id))
+    .filter((f) => !stage.heads.some((h) => h.fixture === f.id) && (f.light || f.controls.length))
     .map((f) => ({
       id: f.id,
-      command: snapshot(f, drafts.get(f.id)),
+      command: snapshot(f, drafts.get(f.id) || state.states[f.id]),
     }));
   const controls = extras.length
-    ? check("extras", t("Incluir otras luces", "Include other fixtures"), false) +
+    ? check("extras", t("Incluir otras luces", "Include other fixtures"), !stage.heads.length && !pos) +
       `<div class="fixture-list"><p>${t("Se guardarán todos los canales editables de los equipos marcados, incluidos ceros, efectos y láseres.", "Save all editable channels of checked fixtures, including zeros, effects and lasers.")}</p>
  ${extras
    .map(({ id }, i) => {
      const f = all.find((f) => f.id === id);
-     const changed = Object.keys(lightChanges(f, drafts.get(id), originals.get(id))).length;
+     const changed = drafts.has(id) && Object.keys(lightChanges(f, drafts.get(id), originals.get(id))).length;
      return check(
        "include" + i,
        esc(fixtureName(f)),
@@ -612,9 +889,11 @@ function capture(pos) {
     pos ? t("Editar posición", "Edit position") : t("Guardar posición", "Save position"),
     titleField(pos?.name || "") +
       controls +
-      `<p>${t("La posición incluye ambos equipos con sus ejes, altura de destino, zoom, color y efectos.", "Positions include both heads, axes, target height, zoom, color and effects.")}</p>` +
+      (stage.heads.length
+        ? `<p>${t("Incluye los ejes, zoom, color y efectos de las cabezas del plano.", "Includes axes, zoom, color and effects for this plan’s heads.")}</p>`
+        : "") +
       (pos
-        ? `<code>Home Assistant · ${pos.id}</code>${pos.extras?.length ? check("detach", t("Quitar otras luces", "Detach other lights"), false) : ""}${check("replace", t("Actualizar con los valores actuales", "Replace with current values"), false)}${btn("deletePosition:" + pos.id, t("Eliminar", "Delete"), "", "danger")}`
+        ? `<code>Home Assistant · ${planId} / ${pos.id}</code>${pos.extras?.length ? check("detach", t("Quitar otras luces", "Detach other lights"), false) : ""}${check("replace", t("Actualizar con los valores actuales", "Replace with current values"), false)}${btn("deletePosition:" + pos.id, t("Eliminar", "Delete"), "", "danger")}`
         : ""),
     apply,
     async (data) => {
@@ -623,10 +902,12 @@ function capture(pos) {
       item.name = data.name.trim();
       if (data.extras) {
         item.extras = extras.filter((e, i) => data["include" + i]);
-        if (!item.extras.length || data.detach)
+        if (!item.extras.length || item.extras.length > 30 || data.detach)
           throw Error(t("Revisa la selección de luces.", "Check fixture selection."));
       }
       if (data.detach) delete item.extras;
+      if (!stage.heads.length && !item.extras?.length)
+        throw Error(t("Elige una luz antes de guardar.", "Pick a fixture before saving."));
       if (!pos || data.replace) item.look = structuredClone(stage.look);
       if (!pos) next.positions.push(item);
       await save(next);
@@ -649,7 +930,7 @@ function editProgram(pg) {
   modal(
     t("Programa", "Program"),
     titleField(pg?.name || "") +
-      (pg ? `<code>Home Assistant · ${pg.id}</code>` : "") +
+      (pg ? `<code>Home Assistant · ${planId} / ${pg.id}</code>` : "") +
       `<div id="list"></div>
  ${btn("addStep", t("Añadir paso", "Add step"), "plus")}${check("loop", t("Repetir en bucle", "Loop"), pg?.loop)}
  ${pg ? btn("deleteProgram:" + pg.id, t("Eliminar", "Delete"), "", "danger") : ""}`,
@@ -769,7 +1050,7 @@ async function send(run) {
     bind();
     return;
   }
-  const latest = await api("stage");
+  const latest = await api(stagePath());
   if (latest.revision !== revision) throw Error("Stage changed in another window");
   if (!state.output_enabled)
     throw Error(
@@ -780,7 +1061,7 @@ async function send(run) {
     );
   const pg = program(),
     recall = run || !!position(activePosition),
-    indices = recall ? [0, 1] : selection();
+    indices = recall ? stage.heads.map((_, i) => i) : selection();
   const extras = (run ? pg.steps.map((s) => position(s.position)) : [position(activePosition)]).flatMap(
     (p) => p?.extras || [],
   );
@@ -814,6 +1095,7 @@ async function send(run) {
       motion = recall
         ? await api("motion/recall", "POST", {
             revision,
+            plan: planId,
             signature: body.signature,
             ...(run ? { program: pg.id } : { position: activePosition, transition: fade }),
           })
@@ -856,25 +1138,94 @@ async function action(key) {
       break;
     case "2d":
     case "3d":
+      view.anchor = view.draft = null;
       view.top = cmd === "2d";
       view.mode = "aim";
       Object.assign(view, { scale: 1, dx: 0, dy: 0 });
       break;
-    case "aim":
+    case "example":
+      stage = normalize(example());
+      all = scoped(stage);
+      view = defaultView();
+      break;
+    case "newPlan":
+      return planForm();
+    case "members":
+      return planForm(true);
+    case "universe":
+      return toggleGroup(arg);
+    case "none":
+      return toggleGroup();
+    case "deletePlan": {
+      if (
+        !confirm(
+          t(
+            "¿Eliminar este plano con sus posiciones y programas?",
+            "Delete this plan and its positions and programs?",
+          ),
+        )
+      )
+        return;
+      await api(stagePath(), "DELETE", { revision });
+      gotoPlan(plans.find((p) => p.id !== planId)?.id || "main");
+      return;
+    }
+    case "pick":
+      return pickLight(all[+arg].id);
     case "draw":
+    case "pen":
+      if (dialog.open) dialog.close();
+      if (arg) pen = arg;
       lightId = null;
-      view.mode = cmd;
-      if (cmd === "draw") {
-        view.top = true;
-        toast(t("Dibuja un rectángulo con el dedo o el ratón.", "Drag across the map to draw a rectangle."));
-      }
+      if (cmd === "pen") view.anchor = view.draft = null;
+      else view = { ...defaultView(), mode: "draw", top: true };
+      $("aside").scrollTop = 0;
+      break;
+    case "undo":
+      view.anchor = null;
+      view.draft = null;
+      break;
+    case "object":
+      return structure(stage.structures.find((s) => s.id === arg));
+    case "outline":
+      modal(
+        t("Paredes del perímetro", "Perimeter walls"),
+        field("z", t("Altura (m)", "Height (m)"), 3, 0.1),
+        apply,
+        async (data) => {
+          const next = copy();
+          const walls = perimeter(next.width, next.depth, +data.z, id);
+          for (const wall of walls) {
+            const prior = next.structures.find(
+              (o) =>
+                o.kind === "wall" && o.x === wall.x && o.y === wall.y && o.x2 === wall.x2 && o.y2 === wall.y2,
+            );
+            if (prior) prior.z = wall.z;
+            else next.structures.push(wall);
+          }
+          await save(next);
+        },
+      );
+      return;
+    case "done":
+    case "aim":
+      view.mode = "aim";
+      view.anchor = null;
+      view.draft = null;
+      lightId = null;
       break;
     case "in":
     case "out":
       view.scale = Math.min(4, Math.max(0.5, view.scale * (cmd === "in" ? 1.2 : 1 / 1.2)));
       break;
     case "fit":
-      view = { ...defaultView(), index: view.index, both: view.both, top: view.top };
+      Object.assign(view, {
+        scale: 1,
+        dx: 0,
+        dy: 0,
+        azimuth: defaultView().azimuth,
+        elevation: defaultView().elevation,
+      });
       break;
     case "power":
       change("on", !current().on);
@@ -923,6 +1274,7 @@ async function action(key) {
       );
       break;
     case "lights": {
+      if (!all.length && patch.length) return planForm(true);
       if (!all.length) {
         modal(
           t("Luces del mapa", "Stage fixtures"),
@@ -960,10 +1312,13 @@ async function action(key) {
       return pickLight(lightId);
     }
     case "capture":
+      if (!stage.heads.length && !all.length) return planForm(true);
       return capture();
     case "edit":
       return capture(position(arg));
     case "load":
+      view.mode = "aim";
+      view.anchor = view.draft = null;
       lightId = null;
       mergeExtras(drafts, position(arg).extras);
       stage.look = structuredClone(position(arg).look);
@@ -975,6 +1330,7 @@ async function action(key) {
     case "preview":
       if (!wasPlaying) preview();
       return;
+    case "deleteObject":
     case "deleteZone":
     case "deleteProgram":
     case "deletePosition": {
@@ -983,7 +1339,12 @@ async function action(key) {
           t("Quita esta posición de los programas primero.", "Remove this position from programs first."),
         );
       const next = copy(),
-        key = { deleteZone: "zones", deleteProgram: "programs", deletePosition: "positions" }[cmd];
+        key = {
+          deleteObject: "structures",
+          deleteZone: "zones",
+          deleteProgram: "programs",
+          deletePosition: "positions",
+        }[cmd];
       next[key] = next[key].filter((x) => x.id !== arg);
       if (!confirm(t("¿Eliminar este elemento?", "Delete this item?"))) return;
       await save(next);
@@ -1006,6 +1367,10 @@ document.addEventListener("click", (e) => {
 $("aside").oninput = (e) => {
   const el = e.target,
     k = el.dataset.key;
+  if (el.name === "snap") {
+    magnet = el.checked;
+    return;
+  }
   if (lightId) return editLight(el);
   if (!k) return;
   if (playing) {
@@ -1050,6 +1415,7 @@ function inside({ x, y }) {
   return x >= 0 && y >= 0 && x <= stage.width && y <= stage.depth;
 }
 function aimEvent(e) {
+  if (!stage.heads.length) return;
   const pt = coords(e, current().z);
   if (inside(pt))
     try {
@@ -1086,6 +1452,18 @@ canvas.onpointerdown = (e) => {
   };
 };
 canvas.onpointermove = (e) => {
+  if (view.mode === "draw" && pen === "edit") return;
+  if (!drag && view.mode === "draw" && view.anchor) {
+    view.draft = sketch(
+      pen,
+      view.anchor,
+      snap(stage, coords(e, 0), view.anchor, magnet),
+      pen === "wall" ? 3 : 4,
+      "hanging",
+    );
+    renderMap();
+    return;
+  }
   if (!drag || !e.isPrimary) return;
   const x = e.clientX - drag.x,
     y = e.clientY - drag.y;
@@ -1096,16 +1474,9 @@ canvas.onpointermove = (e) => {
     view.dx = drag.dx + x;
     view.dy = drag.dy + y;
   } else if (view.mode === "draw") {
-    const a = drag.start,
-      b = coords(e, 0);
-    if (!inside(a) || !inside(b)) return;
-    view.draft = {
-      shape: "rect",
-      x: round(Math.min(a.x, b.x)),
-      y: round(Math.min(a.y, b.y)),
-      w: round(Math.abs(a.x - b.x)),
-      h: round(Math.abs(a.y - b.y)),
-    };
+    const a = view.anchor || snap(stage, drag.start, null, magnet);
+    const b = snap(stage, coords(e, 0), a, magnet);
+    view.draft = sketch(pen, a, b, pen === "wall" ? 3 : 4, "hanging");
   } else if (!view.top) {
     view.azimuth = drag.az + x * 0.008;
     view.elevation = Math.max(0.18, Math.min(1.5, drag.el + y * 0.006));
@@ -1135,9 +1506,32 @@ canvas.onpointerup = (e) => {
       form.elements.mount.onchange();
     }
   } else if (view.mode === "draw") {
-    if (view.draft?.w > 0.01 && view.draft.h > 0.01) zone({ ...view.draft, name: "" });
+    const point = coords(e, 0);
+    if (pen === "edit") {
+      const found = elementAt(stage, point, Math.abs(inverse(10, 0, 0).x - inverse(0, 0, 0).x));
+      if (found) found.kind ? structure(found) : zone(found);
+      else toast(t("Toca el borde o elige el elemento de la lista.", "Tap an edge or choose from the list."));
+    } else if (!drag.pan && (inside(point) || drag.moved)) {
+      if (!view.anchor && !drag.moved && pen !== "tower") {
+        view.anchor = snap(stage, point, null, magnet);
+      } else {
+        const a = view.anchor || snap(stage, drag.start, null, magnet);
+        const b = snap(stage, point, a, magnet);
+        const draft = sketch(pen, a, b, pen === "wall" ? 3 : 4, "hanging");
+        if (pen === "rect" && draft.w && draft.h) zone({ ...draft, name: "" });
+        else if (
+          pen === "tower" ||
+          (["wall", "bar"].includes(pen)
+            ? a.x !== b.x || a.y !== b.y
+            : draft.x !== draft.x2 && draft.y !== draft.y2)
+        )
+          structure(draft);
+        else toast(t("Marca dos puntos separados.", "Mark two distinct points."));
+        view.anchor = null;
+      }
+    }
     view.draft = null;
-    renderMap();
+    redraw();
   } else if (!drag.moved && drag.marker) {
     if (drag.marker.head !== undefined) {
       lightId = null;
@@ -1155,11 +1549,16 @@ canvas.onpointercancel = () => {
 };
 canvas.onkeydown = (e) => {
   const vector = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] }[e.key];
-  if (!vector || lightId) return;
+  if (e.key === "Escape" && view.mode === "draw") {
+    view.anchor = view.draft = null;
+    redraw();
+    return;
+  }
+  if (!vector || lightId || !stage.heads.length || view.mode !== "aim") return;
   e.preventDefault();
   endPreview();
   const l = current(),
-    p = where(head(), l) || { x: stage.cx, y: stage.cy },
+    p = where(head(), l) || { x: stage.width / 2, y: stage.depth / 2 },
     step = e.shiftKey ? 0.5 : 0.05;
   const pt = { x: p.x + vector[0] * step, y: p.y + vector[1] * step, z: l.z };
   if (inside(pt))
@@ -1171,14 +1570,29 @@ canvas.onkeydown = (e) => {
 };
 async function init() {
   await refresh();
-  const data = await api("stage");
+  plans = (await api("plans")).plans;
+  const desired = new URL(location.href).searchParams.get("plan");
+  planId = plans.find((p) => p.id === desired)?.id || plans[0]?.id || "main";
+  const data = await api(stagePath());
   revision = data.revision;
-  stage = data.stage || example();
-  all = fixtures(state.project);
-  stage.lights ??= [];
-  for (const h of stage.heads) h.mount ??= "ceiling";
-  stage.trussHeight ??= 4.6;
-  for (const l of [...stage.look, ...stage.positions.flatMap((p) => p.look)]) l.z ??= 0;
+  stage = normalize(
+    data.stage || {
+      version: 1,
+      name: t("Mi primer plano", "My first plan"),
+      signature: "",
+      width: 12,
+      depth: 8,
+      structures: [],
+      zones: [],
+      positions: [],
+      programs: [],
+      members: [],
+      look: [],
+      heads: [],
+    },
+  );
+  patch = fixtures(state.project);
+  all = scoped(stage);
   canvas.setAttribute(
     "aria-label",
     t("Mapa de luces. Usa las flechas para apuntar.", "Light map. Use arrows to aim."),
@@ -1241,6 +1655,7 @@ function pickLight(key) {
     }
   }
   view.mode = "aim";
+  view.anchor = view.draft = null;
   redraw();
 }
 function editLight(el) {

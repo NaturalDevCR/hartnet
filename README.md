@@ -2,7 +2,7 @@
 
 **Art-Net profiles, a visual workspace, and native Home Assistant entities.**
 
-Status: **experimental alpha 0.6.0**. The engine, app and HA integration are implemented.
+Status: **experimental alpha 0.7.0**. The engine, app and HA integration are implemented.
 Physical gateway and fixture validation is ongoing. This is a subset of Art-Net functionality.
 
 ![HartNet workspace with a sample patch](docs/images/hartnet.png)
@@ -35,7 +35,8 @@ Changing the interface language never translates user-provided names or alters a
 
 ## Light map and Home Assistant actions
 
-Open **Light map** to place fixtures and edit their profile controls. The map also models
+Open **Light map** to create separate plans by area or universe. Draw walls, place truss and
+edit fixture controls. Each plan can also model
 a pair of Sentinel Wash Q7Z ILS heads in 3D, with a top view for positioning, calibration
 and saved programs. See the [Spanish guide](docs/motion.md) for setup and a local demo.
 Update the app and integration together for the recall, play and stop actions.

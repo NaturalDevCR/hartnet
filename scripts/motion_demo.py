@@ -20,7 +20,9 @@ def demo_app(directory):
         raise ValueError("Cannot start demo with output enabled")
     stage = path.with_suffix(".stage.json")
     if not stage.exists():
-        atomic_save(stage, json.loads((ROOT / "examples/motion.stage.json").read_text()))
+        main = json.loads((ROOT / "examples/motion.stage.json").read_text())
+        terrace = json.loads((ROOT / "examples/terrace.stage.json").read_text())
+        atomic_save(stage, {"plans": {"main": main, "terrace": terrace}})
     colors = [[255, 81, 126], [27, 191, 255], [132, 74, 255], [255, 141, 35]]
     for i, color in enumerate(colors, 1):
         engine.command(f"par{i}", {"on": True, "brightness": 159, "color": color})
@@ -28,7 +30,8 @@ def demo_app(directory):
     @web.middleware
     async def offline(request, handler):
         if request.method not in {"HEAD", "GET"} and not (
-            request.method == "PUT" and request.path == "/api/stage"
+            (request.method in {"PUT", "DELETE"} and request.path == "/api/stage")
+            or (request.method == "POST" and request.path == "/api/plans")
         ):
             return web.json_response({"error": "Demo local · DMX desactivado"}, status=403)
         return await handler(request)

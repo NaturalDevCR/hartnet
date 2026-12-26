@@ -820,7 +820,7 @@ aside details .range {
   display: grid;
   gap: 9px;
 }
-#form:not(:has([name="extras"]:checked)) .fixture-list {
+#form:not(:has([name="extras"]:checked)) > .fixture-list {
   display: none;
 }
 @media (min-width: 811px) {
@@ -839,4 +839,177 @@ aside details .range {
     max-height: none;
     overflow: visible;
   }
+}
+#plans,
+#palette {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+#plans label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--accent);
+  flex: 0 1 330px;
+}
+#plan {
+  font-size: 16px;
+  font-weight: 600;
+  background: var(--panel);
+  padding: 9px 12px;
+}
+#plans small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 30%;
+}
+#plans [data-do="members"] {
+  margin-left: auto;
+}
+#palette {
+  padding: 9px 11px;
+  gap: 6px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  flex-wrap: wrap;
+}
+#palette[hidden] {
+  display: none;
+}
+#palette button {
+  padding: 9px 12px;
+}
+#palette button:not(.on, .main) {
+  background: transparent;
+  border-color: transparent;
+  color: #c8d8ec;
+}
+#palette button:hover {
+  border-color: #77f2cf;
+}
+#palette .main {
+  margin-left: auto;
+}
+#palette .on {
+  background: #1c423d;
+}
+.objects {
+  display: grid;
+  gap: 6px;
+}
+.objects > div {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  justify-content: space-between;
+  background: #182334;
+  border-radius: 8px;
+  padding: 4px;
+}
+.objects button.flat {
+  justify-content: start;
+  color: #d6e5fc;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.objects button.danger {
+  padding: 5px;
+}
+.pick {
+  display: grid;
+  gap: 12px;
+}
+.pick .fixture-list {
+  max-height: 184px;
+  overflow: auto;
+  background: #0e1623;
+  padding: 12px;
+  border-radius: 10px;
+}
+.pick .fixture-list:empty {
+  display: none;
+}
+.pick .check input {
+  flex: none;
+}
+#form h2,
+aside h2 {
+  overflow-wrap: anywhere;
+}
+#form code {
+  overflow-wrap: anywhere;
+  font-size: 12px;
+  color: var(--accent);
+}
+@media (max-width: 810px) {
+  #plans small,
+  #plans label svg {
+    display: none;
+  }
+  #plans label {
+    flex: 1;
+  }
+  #plans button {
+    padding: 9px;
+  }
+  #plan {
+    font-size: 14px;
+    padding: 9px 6px;
+  }
+  #palette {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 6px;
+  }
+  #palette button {
+    flex-direction: column;
+    padding: 7px 0;
+    font-size: 11px;
+    gap: 5px;
+  }
+  #palette .main {
+    margin: 0;
+  }
+}
+@media (max-width: 570px) {
+  #plans {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  #plans label {
+    flex-basis: 100%;
+  }
+  #plans button {
+    flex: 1;
+    font-size: 12px;
+  }
+  dialog {
+    padding: 16px;
+  }
+}
+
+@media (max-width: 810px) {
+  #palette {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #palette button {
+    flex-direction: row;
+    gap: 4px;
+  }
+}
+@media (max-width: 400px) {
+  #palette button svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+#form .fixture-list:not(:empty) {
+  max-height: 220px;
+  overflow: auto;
 }

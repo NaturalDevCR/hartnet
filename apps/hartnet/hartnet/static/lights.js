@@ -89,7 +89,7 @@ export function markers(stage, all, states, drafts, selected) {
     };
   });
 }
-export function lightPanel(f, all, s, btn, range) {
+export function lightPanel(f, all, s, btn, range, heads) {
   const color = paint(f, s);
   const channel = (c, i) => {
     const v = s.values[c.id],
@@ -103,7 +103,7 @@ export function lightPanel(f, all, s, btn, range) {
           : `<input type="number" min="${min}" max="${max}" step="1" value="${v}" data-aux="${i}">`;
     return `<label class="${c.kind === "switch" ? "check" : ""}">${esc(c.name)}${control}</label>`;
   };
-  return `<div class="row"><h2>${t("Luces", "Lights")} <small>${all.length}</small></h2>${btn("heads", t("Cabezas", "Heads"), "target")}</div>
+  return `<div class="row"><h2>${t("Luces", "Lights")} <small>${all.length}</small></h2>${btn("heads", heads ? t("Cabezas", "Heads") : t("Plano", "Plan"), "target")}</div>
  <label>${t("Equipo del patch", "Patched fixture")}<select id="fixture">${all.map((item) => option(item.id, address(item) + " · " + item.name, f.id)).join("")}</select></label>
  <div class="row"><small>${esc(f.profile.name)}</small>${btn("locate", t("Ubicar", "Place"), "stage")}</div>
  ${
