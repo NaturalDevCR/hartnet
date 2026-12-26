@@ -24,6 +24,11 @@ jobs:
       - run: pip install -e . playwright
       - run: python -m playwright install --with-deps chromium
       - run: python scripts/check_ui.py
+      - run: python scripts/check_motion.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: node --test tests/aim.test.mjs
   homeassistant:
     runs-on: ubuntu-latest
     steps:

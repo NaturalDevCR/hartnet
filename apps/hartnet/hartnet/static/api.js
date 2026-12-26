@@ -1,7 +1,7 @@
-export async function api(path, method = "GET", body) {
+export async function api(path, method = "GET", body, headers = {}) {
   const response = await fetch(`api/${path}`, {
     method,
-    headers: body === undefined ? {} : { "Content-Type": "application/json" },
+    headers: body === undefined ? {} : { "Content-Type": "application/json", ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const result = response.headers.get("Content-Type")?.includes("json")

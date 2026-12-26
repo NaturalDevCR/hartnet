@@ -1,0 +1,37 @@
+recall_position:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: hartnet
+    position:
+      required: true
+      selector:
+        text:
+    transition:
+      default: 1
+      selector:
+        number:
+          min: 0
+          max: 999
+          step: 0.1
+          mode: box
+          unit_of_measurement: s
+
+play_program:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: hartnet
+    program:
+      required: true
+      selector:
+        text:
+
+stop_program:
+  fields:
+    config_entry_id:
+      selector:
+        config_entry:
+          integration: hartnet

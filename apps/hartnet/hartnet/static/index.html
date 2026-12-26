@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
   <title>HartNet · Art-Net workspace</title>
   <link rel="stylesheet" href="static/app.css">
   <script type="module" src="static/app.js"></script>
@@ -15,12 +16,13 @@
       <p class="nav-label">WORKSPACE</p>
       <nav aria-label="Main navigation">
         <button data-tab="fixtures" class="active"><span>▦</span> Fixtures <b id="nav-count">0</b></button>
+        <button id="open-stage"><span>◎</span> Light map</button>
         <button data-tab="patch"><span>▤</span> Universe patch</button>
         <button data-tab="profiles"><span>◇</span> Profile library</button>
         <button data-tab="import"><span>↥</span> Import configuration</button>
         <button data-tab="settings"><span>⚙</span> Settings</button>
       </nav>
-      <div class="sidebar-bottom"><span class="status-dot"></span> Local engine<small>Art-Net / UDP · v0.5 experimental</small></div>
+      <div class="sidebar-bottom"><span class="status-dot"></span> Local engine<small>Art-Net / UDP · v0.6 experimental</small></div>
     </aside>
     <main>
       <header class="topbar"><span>Workspace <span class="divider">/</span> <strong>Art-Net</strong></span><label class="language-picker"><span data-language-label>Language</span><select id="language" aria-label="Language"><option value="en">English</option><option value="es">Español</option></select></label><span class="local-label">LOCAL FIRST <span>↗</span></span></header>

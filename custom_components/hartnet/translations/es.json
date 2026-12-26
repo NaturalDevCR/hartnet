@@ -7,5 +7,60 @@
     },
     "error": {"cannot_connect": "No se pudo conectar. Revisa la app, dirección, puerto y token.", "wrong_app": "Esta es otra instalación de HartNet."},
     "abort": {"already_configured": "Esta app ya está configurada.", "reconfigure_successful": "Conexión actualizada."}
+  },
+  "services": {
+    "recall_position": {
+      "name": "Aplicar posición",
+      "description": "Mueve ambas cabezas a una posición guardada y aplica sus ajustes de iluminación.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instalación de HartNet",
+          "description": "Elige la instalación si tienes más de una."
+        },
+        "position": {
+          "name": "ID de posición",
+          "description": "Copia el ID de la posición guardada en HartNet."
+        },
+        "transition": {
+          "name": "Transición",
+          "description": "Duración en segundos. Usa cero para cambiar al instante."
+        }
+      }
+    },
+    "play_program": {
+      "name": "Reproducir programa",
+      "description": "Inicia un programa guardado con sus tiempos y ajustes de repetición.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instalación de HartNet",
+          "description": "Elige la instalación si tienes más de una."
+        },
+        "program": {
+          "name": "ID de programa",
+          "description": "Copia el ID del programa guardado en HartNet."
+        }
+      }
+    },
+    "stop_program": {
+      "name": "Detener programa",
+      "description": "Cancela los pasos pendientes. La transición actual termina y las luces mantienen sus ajustes.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Instalación de HartNet",
+          "description": "Elige la instalación si tienes más de una."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "motion_unavailable": {
+      "message": "La app HartNet no indica compatibilidad con cabezas móviles. Comprueba la versión de la app."
+    },
+    "motion_rejected": {
+      "message": "HartNet rechazó la acción. Comprueba el ID guardado, la vinculación de ambas cabezas y la salida DMX."
+    },
+    "motion_failed": {
+      "message": "No se pudo confirmar la acción. Comprueba la app HartNet y su conexión."
+    }
   }
 }

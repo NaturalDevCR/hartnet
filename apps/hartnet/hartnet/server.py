@@ -13,6 +13,8 @@ from . import VERSION
 from .engine import Engine
 from .legacy import import_legacy
 from .model import ValidationError, empty_project, export_profiles, require, validate_project
+from .playback import Playback
+from .stage import setup_stage
 from .storage import FORMAT, atomic_save, document, durable_save, load_document
 
 STATIC = Path(__file__).parent / "static"
@@ -72,12 +74,13 @@ def create_app(data_path, token, *, dev=False, project=None, bind_port=6454):
     app = web.Application(middlewares=[errors, security], client_max_size=1_000_000)
     app[ENGINE] = engine
     app[LOCK] = asyncio.Lock()
+    playback = Playback(engine, app[LOCK], path)
 
     async def info(request):
         return web.json_response({"version": VERSION, "id": app[ENGINE].project["id"], "name": "HartNet"})
 
     async def snapshot(request):
-        return web.json_response(app[ENGINE].snapshot())
+        return web.json_response({**engine.snapshot(), "motion_signature": playback.signature})
 
     async def health(request):
         healthy = not engine.output_requested or engine.enabled
@@ -165,18 +168,51 @@ def create_app(data_path, token, *, dev=False, project=None, bind_port=6454):
         body = await object_body(request)
         async with app[LOCK]:
             fixture_id = request.match_info["fixture"]
+            # The visual map only sends explicit, reviewed commands to an active patch.
+            if request.headers.get("X-HartNet-Patch") is not None:
+                require(request.headers["X-HartNet-Patch"] == playback.signature, "Patch changed. Reload.")
+                require(fixture_id in engine.fixtures, "Unknown fixture")
+                playback.check_output([fixture_id])
             state, transition = engine.prepare_command(fixture_id, body)
+            if fixture_id in playback.heads:
+                await playback.stop()
             states = {**engine.states, fixture_id: state}
             if state != engine.states[fixture_id]:
                 await durable_save(path, document(engine.project, states, engine.output_requested))
             engine.apply_command(fixture_id, state, transition)
         return await snapshot(request)
 
+    async def motion_status(request):
+        return web.json_response(playback.status())
+
+    async def motion_play(request):
+        body = await object_body(request)
+        async with app[LOCK]:
+            await playback.play(body)
+            return await motion_status(request)
+
+    async def motion_recall(request):
+        body = await object_body(request)
+        async with app[LOCK]:
+            saved = await asyncio.to_thread(read_stage)
+            if "revision" in body:
+                require(body.pop("revision") == saved["revision"], "Stage changed in another window")
+            await playback.recall(body, saved["stage"])
+            return await motion_status(request)
+
+    async def motion_stop(request):
+        require(not await object_body(request), "Expected an empty object")
+        async with app[LOCK]:
+            await playback.stop()
+            return await motion_status(request)
+
     async def output(request):
         body = await object_body(request)
         require(type(body.get("enabled")) is bool, "enabled: boolean required")
         async with app[LOCK]:
             require(not body["enabled"] or engine.fixtures, "Add fixtures before enabling output")
+            if not body["enabled"]:
+                await playback.stop()
             if body["enabled"] != engine.output_requested:
                 await durable_save(path, document(engine.project, engine.states, body["enabled"]))
             if body["enabled"]:
@@ -198,14 +234,20 @@ def create_app(data_path, token, *, dev=False, project=None, bind_port=6454):
     async def index(request):
         return web.FileResponse(STATIC / "index.html")
 
+    async def stage_page(request):
+        return web.FileResponse(STATIC / "stage.html")
+
     async def cleanup(application):
-        await application[ENGINE].close()
+        async with app[LOCK]:
+            await playback.stop()
+            await application[ENGINE].close()
 
     async def startup(application):
         if application[ENGINE].output_requested:
             await application[ENGINE].start()
 
     app.router.add_get("/", index)
+    app.router.add_get("/stage", stage_page)
     app.router.add_get("/health", health)
     app.router.add_static("/static/", STATIC, show_index=False)
     app.router.add_get("/api/info", info)
@@ -217,6 +259,11 @@ def create_app(data_path, token, *, dev=False, project=None, bind_port=6454):
     app.router.add_get("/api/profiles", profiles)
     app.router.add_post("/api/profiles", import_profiles)
     app.router.add_post("/api/fixtures/{fixture}/command", command)
+    app.router.add_get("/api/motion", motion_status)
+    app.router.add_post("/api/motion/play", motion_play)
+    app.router.add_post("/api/motion/recall", motion_recall)
+    app.router.add_post("/api/motion/stop", motion_stop)
+    read_stage = setup_stage(app, path)
     app.router.add_post("/api/output", output)
     app.router.add_post("/api/discover", discover)
     app.on_cleanup.append(cleanup)

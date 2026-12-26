@@ -1,0 +1,607 @@
+{
+  "revision": "a274ae15-a3d6-4d79-b1dd-0ee2a8fac709",
+  "stage": {
+    "version": 1,
+    "signature": "cbdf3e71d0800033d82f7ead54aadc43d0e07744ac479f5b772421a6ce962393",
+    "name": "Pista principal · Demo",
+    "width": 12,
+    "depth": 8,
+    "cx": 6,
+    "cy": 4,
+    "diameter": 6,
+    "trussHeight": 4.6,
+    "heads": [
+      {
+        "x": 3,
+        "y": 4,
+        "height": 4,
+        "yaw": 0,
+        "trim": 0,
+        "mount": "ceiling",
+        "fixture": "sentinel1",
+        "reversePan": false,
+        "reverseTilt": false
+      },
+      {
+        "x": 9,
+        "y": 4,
+        "height": 4,
+        "yaw": 0,
+        "trim": 0,
+        "mount": "ceiling",
+        "fixture": "sentinel2",
+        "reversePan": false,
+        "reverseTilt": false
+      }
+    ],
+    "look": [
+      {
+        "pan": 27741,
+        "tilt": 24163,
+        "z": 0,
+        "on": true,
+        "brightness": 190,
+        "color": [
+          15,
+          189,
+          255,
+          0
+        ],
+        "speed": 0,
+        "zoom": 67,
+        "macro": 0,
+        "strobe": 0,
+        "blackout": 0
+      },
+      {
+        "pan": 37795,
+        "tilt": 24163,
+        "z": 0,
+        "on": true,
+        "brightness": 190,
+        "color": [
+          177,
+          69,
+          255,
+          0
+        ],
+        "speed": 0,
+        "zoom": 67,
+        "macro": 0,
+        "strobe": 0,
+        "blackout": 0
+      }
+    ],
+    "positions": [
+      {
+        "id": "open",
+        "name": "Apertura",
+        "look": [
+          {
+            "pan": 36465,
+            "tilt": 25123,
+            "z": 0,
+            "on": true,
+            "brightness": 190,
+            "color": [
+              15,
+              189,
+              255,
+              0
+            ],
+            "speed": 0,
+            "zoom": 20,
+            "macro": 0,
+            "strobe": 0,
+            "blackout": 0
+          },
+          {
+            "pan": 29071,
+            "tilt": 25123,
+            "z": 0,
+            "on": true,
+            "brightness": 190,
+            "color": [
+              177,
+              69,
+              255,
+              0
+            ],
+            "speed": 0,
+            "zoom": 20,
+            "macro": 0,
+            "strobe": 0,
+            "blackout": 0
+          }
+        ],
+        "extras": [
+          {
+            "id": "par1",
+            "command": {
+              "on": true,
+              "brightness": 180,
+              "color": [
+                255,
+                64,
+                88
+              ],
+              "values": {
+                "amber": 0,
+                "macro": 0,
+                "rate": 0,
+                "program": 0,
+                "dimmer_speed": 0
+              }
+            }
+          },
+          {
+            "id": "par2",
+            "command": {
+              "on": true,
+              "brightness": 180,
+              "color": [
+                255,
+                162,
+                53
+              ],
+              "values": {
+                "amber": 0,
+                "macro": 0,
+                "rate": 0,
+                "program": 0,
+                "dimmer_speed": 0
+              }
+            }
+          },
+          {
+            "id": "par3",
+            "command": {
+              "on": true,
+              "brightness": 180,
+              "color": [
+                255,
+                227,
+                84
+              ],
+              "values": {
+                "amber": 0,
+                "macro": 0,
+                "rate": 0,
+                "program": 0,
+                "dimmer_speed": 0
+              }
+            }
+          },
+          {
+            "id": "par4",
+            "command": {
+              "on": true,
+              "brightness": 180,
+              "color": [
+                255,
+                60,
+                101
+              ],
+              "values": {
+                "amber": 0,
+                "macro": 0,
+                "rate": 0,
+                "program": 0,
+                "dimmer_speed": 0
+              }
+            }
+          },
+          {
+            "id": "kinta1",
+            "command": {
+              "values": {
+                "program": 0,
+                "speed": 0,
+                "effect_color": 6,
+                "strobe": 0,
+                "motor": 0,
+                "smd": 0,
+                "laser": 0,
+                "laser_strobe": 0,
+                "laser_rotation": 0
+              }
+            }
+          },
+          {
+            "id": "kinta2",
+            "command": {
+              "values": {
+                "program": 0,
+                "speed": 0,
+                "effect_color": 66,
+                "strobe": 0,
+                "motor": 0,
+                "smd": 0,
+                "laser": 0,
+                "laser_strobe": 0,
+                "laser_rotation": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "center",
+        "name": "Centro",
+        "look": [
+          {
+            "pan": 25430,
+            "tilt": 20895,
+            "z": 0,
+            "on": true,
+            "brightness": 190,
+            "color": [
+              15,
+              189,
+              255,
+              0
+            ],
+            "speed": 0,
+            "zoom": 145,
+            "macro": 0,
+            "strobe": 0,
+            "blackout": 0
+          },
+          {
+            "pan": 40106,
+            "tilt": 20895,
+            "z": 0,
+            "on": true,
+            "brightness": 190,
+            "color": [
+              177,
+              69,
+              255,
+              0
+            ],
+            "speed": 0,
+            "zoom": 145,
+            "macro": 0,
+            "strobe": 0,
+            "blackout": 0
+          }
+        ],
+        "extras": [
+          {
+            "id": "par1",
+            "command": {
+              "on": true,
+              "brightness": 180,
+              "color": [
+                36,
+                216,
+                245
+              ],
+              "values": {
+                "amber": 0,
+                "macro": 0,
+                "rate": 0,
+                "program": 0,
+                "dimmer_speed": 0
+              }
+            }
+          },
+          {
+            "id": "par2",
+            "command": {
+              "on": true,
+              "brightness": 180,
+              "color": [
+                54,
+                112,
+                248
+              ],
+              "values": {
+                "amber": 0,
+                "macro": 0,
+                "rate": 0,
+                "program": 0,
+                "dimmer_speed": 0
+              }
+            }
+          },
+          {
+            "id": "par3",
+            "command": {
+              "on": true,
+              "brightness": 180,
+              "color": [
+                0,
+                255,
+                153
+              ],
+              "values": {
+                "amber": 0,
+                "macro": 0,
+                "rate": 0,
+                "program": 0,
+                "dimmer_speed": 0
+              }
+            }
+          },
+          {
+            "id": "par4",
+            "command": {
+              "on": true,
+              "brightness": 180,
+              "color": [
+                0,
+                133,
+                255
+              ],
+              "values": {
+                "amber": 0,
+                "macro": 0,
+                "rate": 0,
+                "program": 0,
+                "dimmer_speed": 0
+              }
+            }
+          },
+          {
+            "id": "kinta1",
+            "command": {
+              "values": {
+                "program": 0,
+                "speed": 0,
+                "effect_color": 36,
+                "strobe": 0,
+                "motor": 0,
+                "smd": 0,
+                "laser": 0,
+                "laser_strobe": 0,
+                "laser_rotation": 0
+              }
+            }
+          },
+          {
+            "id": "kinta2",
+            "command": {
+              "values": {
+                "program": 0,
+                "speed": 0,
+                "effect_color": 111,
+                "strobe": 0,
+                "motor": 0,
+                "smd": 0,
+                "laser": 0,
+                "laser_strobe": 0,
+                "laser_rotation": 0
+              }
+            }
+          }
+        ]
+      },
+      {
+        "id": "cross",
+        "name": "Cruce",
+        "look": [
+          {
+            "pan": 24124,
+            "tilt": 17372,
+            "z": 0,
+            "on": true,
+            "brightness": 190,
+            "color": [
+              15,
+              189,
+              255,
+              0
+            ],
+            "speed": 0,
+            "zoom": 90,
+            "macro": 0,
+            "strobe": 0,
+            "blackout": 0
+          },
+          {
+            "pan": 41411,
+            "tilt": 17372,
+            "z": 0,
+            "on": true,
+            "brightness": 190,
+            "color": [
+              177,
+              69,
+              255,
+              0
+            ],
+            "speed": 0,
+            "zoom": 90,
+            "macro": 0,
+            "strobe": 0,
+            "blackout": 0
+          }
+        ],
+        "extras": [
+          {
+            "id": "par1",
+            "command": {
+              "on": true,
+              "brightness": 180,
+              "color": [
+                159,
+                52,
+                255
+              ],
+              "values": {
+                "amber": 0,
+                "macro": 0,
+                "rate": 0,
+                "program": 0,
+                "dimmer_speed": 0
+              }
+            }
+          },
+          {
+            "id": "par2",
+            "command": {
+              "on": true,
+              "brightness": 180,
+              "color": [
+                255,
+                51,
+                149
+              ],
+              "values": {
+                "amber": 0,
+                "macro": 0,
+                "rate": 0,
+                "program": 0,
+                "dimmer_speed": 0
+              }
+            }
+          },
+          {
+            "id": "par3",
+            "command": {
+              "on": true,
+              "brightness": 180,
+              "color": [
+                135,
+                54,
+                255
+              ],
+              "values": {
+                "amber": 0,
+                "macro": 0,
+                "rate": 0,
+                "program": 0,
+                "dimmer_speed": 0
+              }
+            }
+          },
+          {
+            "id": "par4",
+            "command": {
+              "on": true,
+              "brightness": 180,
+              "color": [
+                255,
+                64,
+                88
+              ],
+              "values": {
+                "amber": 0,
+                "macro": 0,
+                "rate": 0,
+                "program": 0,
+                "dimmer_speed": 0
+              }
+            }
+          },
+          {
+            "id": "kinta1",
+            "command": {
+              "values": {
+                "program": 0,
+                "speed": 0,
+                "effect_color": 81,
+                "strobe": 0,
+                "motor": 0,
+                "smd": 0,
+                "laser": 0,
+                "laser_strobe": 0,
+                "laser_rotation": 0
+              }
+            }
+          },
+          {
+            "id": "kinta2",
+            "command": {
+              "values": {
+                "program": 0,
+                "speed": 0,
+                "effect_color": 141,
+                "strobe": 0,
+                "motor": 0,
+                "smd": 0,
+                "laser": 0,
+                "laser_strobe": 0,
+                "laser_rotation": 0
+              }
+            }
+          }
+        ]
+      }
+    ],
+    "zones": [
+      {
+        "id": "dj",
+        "name": "DJ",
+        "shape": "rect",
+        "x": 4.5,
+        "y": 0.35,
+        "w": 3,
+        "h": 1.1
+      }
+    ],
+    "programs": [
+      {
+        "name": "Barrido doble",
+        "id": "sweep",
+        "loop": false,
+        "steps": [
+          {
+            "position": "open",
+            "fade": 2,
+            "hold": 0.6
+          },
+          {
+            "position": "center",
+            "fade": 2,
+            "hold": 0.6
+          },
+          {
+            "position": "cross",
+            "fade": 2,
+            "hold": 0.6
+          }
+        ]
+      }
+    ],
+    "lights": [
+      {
+        "id": "par1",
+        "x": 1,
+        "y": 1,
+        "z": 1
+      },
+      {
+        "id": "par2",
+        "x": 1,
+        "y": 7,
+        "z": 1
+      },
+      {
+        "id": "par3",
+        "x": 11,
+        "y": 1,
+        "z": 1
+      },
+      {
+        "id": "par4",
+        "x": 11,
+        "y": 7,
+        "z": 1
+      },
+      {
+        "id": "kinta1",
+        "x": 4.6,
+        "y": 1.4,
+        "z": 3.4
+      },
+      {
+        "id": "kinta2",
+        "x": 7.4,
+        "y": 1.4,
+        "z": 3.4
+      }
+    ]
+  }
+}

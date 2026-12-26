@@ -110,6 +110,7 @@ async function command(body) {
   renderHeader();
   renderInspector();
 }
+$("#open-stage").onclick = () => location.assign("stage");
 document.querySelectorAll("[data-tab]").forEach((b) =>
   b.addEventListener("click", () => {
     tab = b.dataset.tab;

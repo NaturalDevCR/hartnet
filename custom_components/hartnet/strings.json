@@ -7,5 +7,60 @@
     },
     "error": {"cannot_connect": "Cannot connect. Check the app, address, port and token.", "wrong_app": "This is a different HartNet installation."},
     "abort": {"already_configured": "This app is already configured.", "reconfigure_successful": "Connection updated."}
+  },
+  "services": {
+    "recall_position": {
+      "name": "Recall position",
+      "description": "Move both heads to a saved position and apply its lighting settings.",
+      "fields": {
+        "config_entry_id": {
+          "name": "HartNet installation",
+          "description": "Choose the installation if you have more than one."
+        },
+        "position": {
+          "name": "Position ID",
+          "description": "Copy the ID from the saved position in HartNet."
+        },
+        "transition": {
+          "name": "Transition",
+          "description": "Transition time in seconds. Use zero for an immediate change."
+        }
+      }
+    },
+    "play_program": {
+      "name": "Play program",
+      "description": "Start a saved program with its timing and repeat settings.",
+      "fields": {
+        "config_entry_id": {
+          "name": "HartNet installation",
+          "description": "Choose the installation if you have more than one."
+        },
+        "program": {
+          "name": "Program ID",
+          "description": "Copy the ID from the saved program in HartNet."
+        }
+      }
+    },
+    "stop_program": {
+      "name": "Stop program",
+      "description": "Cancel upcoming steps. The current transition finishes and the lights keep their settings.",
+      "fields": {
+        "config_entry_id": {
+          "name": "HartNet installation",
+          "description": "Choose the installation if you have more than one."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "motion_unavailable": {
+      "message": "This HartNet app does not report moving-head support. Check the app version."
+    },
+    "motion_rejected": {
+      "message": "HartNet rejected this action. Check the saved ID, both fixture links and the DMX output."
+    },
+    "motion_failed": {
+      "message": "Could not confirm the action. Check the HartNet app and its connection."
+    }
   }
 }

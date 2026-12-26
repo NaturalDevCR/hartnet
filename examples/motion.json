@@ -1,0 +1,662 @@
+{
+  "schema_version": 1,
+  "id": "865ec91b-0c02-47ef-93bb-96e83ceb5866",
+  "nodes": [
+    {
+      "id": "demo",
+      "name": "Simulación local",
+      "host": "127.0.0.1",
+      "port": 19872
+    }
+  ],
+  "profiles": [
+    {
+      "id": "chauvet-dj-slimpar-q12-ils-9ch",
+      "name": "Chauvet DJ SlimPAR Q12 ILS · 9 canales",
+      "model": "SlimPAR Q12 ILS",
+      "manufacturer": "Chauvet DJ",
+      "mode": "9CH",
+      "controls": [
+        {
+          "id": "red",
+          "name": "Rojo",
+          "slots": [
+            1
+          ],
+          "kind": "red",
+          "default": 0,
+          "scale_by_brightness": false
+        },
+        {
+          "id": "green",
+          "name": "Verde",
+          "slots": [
+            2
+          ],
+          "kind": "green",
+          "default": 0,
+          "scale_by_brightness": false
+        },
+        {
+          "id": "blue",
+          "name": "Azul",
+          "slots": [
+            3
+          ],
+          "kind": "blue",
+          "default": 0,
+          "scale_by_brightness": false
+        },
+        {
+          "id": "amber",
+          "name": "Ámbar",
+          "slots": [
+            4
+          ],
+          "kind": "number",
+          "default": 0
+        },
+        {
+          "id": "macro",
+          "name": "Macro de color (16–255)",
+          "slots": [
+            5
+          ],
+          "kind": "number",
+          "default": 0
+        },
+        {
+          "id": "rate",
+          "name": "Estrobo (16–255) / velocidad / sensibilidad",
+          "slots": [
+            6
+          ],
+          "kind": "number",
+          "default": 0
+        },
+        {
+          "id": "program",
+          "name": "Programa",
+          "slots": [
+            7
+          ],
+          "kind": "select",
+          "default": 0,
+          "options": [
+            {
+              "value": 0,
+              "label": "Manual"
+            },
+            {
+              "value": 32,
+              "label": "Pulso ascendente"
+            },
+            {
+              "value": 64,
+              "label": "Pulso descendente"
+            },
+            {
+              "value": 96,
+              "label": "Pulso doble"
+            },
+            {
+              "value": 128,
+              "label": "Fundido"
+            },
+            {
+              "value": 160,
+              "label": "Salto de 4 colores"
+            },
+            {
+              "value": 192,
+              "label": "Salto de 19 colores"
+            },
+            {
+              "value": 224,
+              "label": "Sonido · 19 colores"
+            }
+          ]
+        },
+        {
+          "id": "dimmer",
+          "name": "Intensidad",
+          "slots": [
+            8
+          ],
+          "kind": "dimmer",
+          "default": 0
+        },
+        {
+          "id": "dimmer_speed",
+          "name": "Respuesta",
+          "slots": [
+            9
+          ],
+          "kind": "select",
+          "default": 0,
+          "options": [
+            {
+              "value": 0,
+              "label": "Menú"
+            },
+            {
+              "value": 52,
+              "label": "Directa"
+            },
+            {
+              "value": 102,
+              "label": "Rápida"
+            },
+            {
+              "value": 153,
+              "label": "Media"
+            },
+            {
+              "value": 204,
+              "label": "Lenta"
+            }
+          ]
+        }
+      ],
+      "attribution": "Chauvet DJ · https://www.chauvetdj.com/wp-content/uploads/2022/05/SlimPAR_Q12_ILS_UM_Rev4.pdf#page=13"
+    },
+    {
+      "id": "chauvet-dj-sentinel-wash-q7z-ils-14ch",
+      "name": "Chauvet DJ Sentinel Wash Q7Z ILS · 14 canales",
+      "manufacturer": "Chauvet DJ",
+      "model": "Sentinel Wash Q7Z ILS",
+      "mode": "14CH",
+      "attribution": "Chauvet DJ, Sentinel Wash Q7Z ILS, manual de usuario rev. 2, pág. 12. El canal 13 solo permite apagar el haz al mover la cabeza. Se excluyen los reinicios de motor. https://www.chauvetdj.com/wp-content/uploads/2026/02/Sentinel_Wash_Q7Z_ILS_UM_Rev2-1.pdf#page=16",
+      "controls": [
+        {
+          "id": "pan",
+          "name": "Pan · giro horizontal",
+          "kind": "number",
+          "slots": [
+            1,
+            2
+          ],
+          "default": 32768,
+          "min": 0,
+          "max": 65535,
+          "unit": "DMX"
+        },
+        {
+          "id": "tilt",
+          "name": "Tilt · inclinación",
+          "kind": "number",
+          "slots": [
+            3,
+            4
+          ],
+          "default": 32768,
+          "min": 0,
+          "max": 65535,
+          "unit": "DMX"
+        },
+        {
+          "id": "speed",
+          "name": "Velocidad de movimiento (rápido a lento)",
+          "kind": "number",
+          "slots": [
+            5
+          ],
+          "default": 0,
+          "min": 0,
+          "max": 255,
+          "unit": "DMX"
+        },
+        {
+          "id": "dimmer",
+          "name": "Intensidad",
+          "kind": "dimmer",
+          "slots": [
+            6
+          ],
+          "default": 0
+        },
+        {
+          "id": "red",
+          "name": "Rojo",
+          "kind": "red",
+          "slots": [
+            7
+          ],
+          "scale_by_brightness": false
+        },
+        {
+          "id": "green",
+          "name": "Verde",
+          "kind": "green",
+          "slots": [
+            8
+          ],
+          "scale_by_brightness": false
+        },
+        {
+          "id": "blue",
+          "name": "Azul",
+          "kind": "blue",
+          "slots": [
+            9
+          ],
+          "scale_by_brightness": false
+        },
+        {
+          "id": "white",
+          "name": "Blanco",
+          "kind": "white",
+          "slots": [
+            10
+          ],
+          "scale_by_brightness": false
+        },
+        {
+          "id": "strobe",
+          "name": "Estrobo (0–5 apagado, 6–255 lento a rápido)",
+          "kind": "number",
+          "slots": [
+            11
+          ],
+          "default": 0,
+          "min": 0,
+          "max": 255,
+          "unit": "DMX"
+        },
+        {
+          "id": "zoom",
+          "name": "Zoom (haz ancho a estrecho)",
+          "kind": "number",
+          "slots": [
+            12
+          ],
+          "default": 0,
+          "min": 0,
+          "max": 255,
+          "unit": "DMX"
+        },
+        {
+          "id": "blackout",
+          "name": "Apagar el haz durante el movimiento",
+          "kind": "switch",
+          "slots": [
+            13
+          ],
+          "default": 0,
+          "min": 0,
+          "max": 8
+        },
+        {
+          "id": "macro",
+          "name": "Movimiento",
+          "kind": "select",
+          "slots": [
+            14
+          ],
+          "default": 0,
+          "options": [
+            {
+              "label": "Manual",
+              "value": 0
+            },
+            {
+              "label": "Macro 1",
+              "value": 8
+            },
+            {
+              "label": "Macro 2",
+              "value": 24
+            },
+            {
+              "label": "Macro 3",
+              "value": 40
+            },
+            {
+              "label": "Macro 4",
+              "value": 56
+            },
+            {
+              "label": "Macro 5",
+              "value": 72
+            },
+            {
+              "label": "Macro 6",
+              "value": 88
+            },
+            {
+              "label": "Macro 7",
+              "value": 104
+            },
+            {
+              "label": "Macro 8",
+              "value": 120
+            },
+            {
+              "label": "Sonido 1",
+              "value": 136
+            },
+            {
+              "label": "Sonido 2",
+              "value": 152
+            },
+            {
+              "label": "Sonido 3",
+              "value": 168
+            },
+            {
+              "label": "Sonido 4",
+              "value": 184
+            },
+            {
+              "label": "Sonido 5",
+              "value": 200
+            },
+            {
+              "label": "Sonido 6",
+              "value": 216
+            },
+            {
+              "label": "Sonido 7",
+              "value": 232
+            },
+            {
+              "label": "Sonido 8",
+              "value": 248
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chauvet-dj-kinta-fx-ils-9ch",
+      "name": "Chauvet DJ Kinta FX ILS · 9 canales",
+      "model": "Kinta FX ILS",
+      "manufacturer": "Chauvet DJ",
+      "mode": "9CH",
+      "controls": [
+        {
+          "id": "program",
+          "name": "Programa",
+          "slots": [
+            1
+          ],
+          "kind": "select",
+          "default": 0,
+          "options": [
+            {
+              "value": 0,
+              "label": "Manual"
+            },
+            {
+              "value": 10,
+              "label": "Kinta + láser + estrobo"
+            },
+            {
+              "value": 45,
+              "label": "Kinta + estrobo"
+            },
+            {
+              "value": 80,
+              "label": "Kinta + láser"
+            },
+            {
+              "value": 115,
+              "label": "Láser + estrobo"
+            },
+            {
+              "value": 150,
+              "label": "Kinta"
+            },
+            {
+              "value": 185,
+              "label": "Estrobo"
+            },
+            {
+              "value": 220,
+              "label": "Láser"
+            }
+          ]
+        },
+        {
+          "id": "speed",
+          "name": "Velocidad · sonido 251–255",
+          "slots": [
+            2
+          ],
+          "kind": "number",
+          "default": 0
+        },
+        {
+          "id": "effect_color",
+          "name": "Color Kinta",
+          "slots": [
+            3
+          ],
+          "kind": "select",
+          "default": 0,
+          "options": [
+            {
+              "value": 0,
+              "label": "Apagado"
+            },
+            {
+              "value": 6,
+              "label": "Rojo"
+            },
+            {
+              "value": 21,
+              "label": "Verde"
+            },
+            {
+              "value": 36,
+              "label": "Azul"
+            },
+            {
+              "value": 51,
+              "label": "Blanco"
+            },
+            {
+              "value": 66,
+              "label": "Rojo + verde"
+            },
+            {
+              "value": 81,
+              "label": "Rojo + azul"
+            },
+            {
+              "value": 96,
+              "label": "Rojo + blanco"
+            },
+            {
+              "value": 111,
+              "label": "Verde + azul"
+            },
+            {
+              "value": 126,
+              "label": "Verde + blanco"
+            },
+            {
+              "value": 141,
+              "label": "Azul + blanco"
+            },
+            {
+              "value": 156,
+              "label": "RGB"
+            },
+            {
+              "value": 171,
+              "label": "Rojo + verde + blanco"
+            },
+            {
+              "value": 186,
+              "label": "Verde + azul + blanco"
+            },
+            {
+              "value": 201,
+              "label": "RGBW"
+            },
+            {
+              "value": 216,
+              "label": "Secuencia de 4 colores"
+            },
+            {
+              "value": 231,
+              "label": "Secuencia de 7 colores"
+            }
+          ]
+        },
+        {
+          "id": "strobe",
+          "name": "Estrobo Kinta (6–255)",
+          "slots": [
+            4
+          ],
+          "kind": "number",
+          "default": 0
+        },
+        {
+          "id": "motor",
+          "name": "Posición 1–127 / giro 128–255",
+          "slots": [
+            5
+          ],
+          "kind": "number",
+          "default": 0
+        },
+        {
+          "id": "smd",
+          "name": "Programa SMD (10–255)",
+          "slots": [
+            6
+          ],
+          "kind": "number",
+          "default": 0
+        },
+        {
+          "id": "laser",
+          "name": "Láser",
+          "slots": [
+            7
+          ],
+          "kind": "select",
+          "default": 0,
+          "options": [
+            {
+              "value": 0,
+              "label": "Apagado"
+            },
+            {
+              "value": 10,
+              "label": "Rojo"
+            },
+            {
+              "value": 50,
+              "label": "Verde"
+            },
+            {
+              "value": 90,
+              "label": "Rojo + verde"
+            },
+            {
+              "value": 130,
+              "label": "Rojo + destellos verdes"
+            },
+            {
+              "value": 170,
+              "label": "Verde + destellos rojos"
+            },
+            {
+              "value": 210,
+              "label": "Alterno"
+            }
+          ]
+        },
+        {
+          "id": "laser_strobe",
+          "name": "Estrobo láser · sonido 255",
+          "slots": [
+            8
+          ],
+          "kind": "number",
+          "default": 0
+        },
+        {
+          "id": "laser_rotation",
+          "name": "Giro láser · parada 0–4 y 128–133",
+          "slots": [
+            9
+          ],
+          "kind": "number",
+          "default": 0
+        }
+      ],
+      "attribution": "Chauvet DJ · https://www.chauvetdj.com/wp-content/uploads/2022/05/Kinta_FX_ILS_UM_ML6_Rev5.pdf#page=20"
+    }
+  ],
+  "fixtures": [
+    {
+      "id": "par1",
+      "name": "SlimPAR Q12 ILS 1",
+      "node_id": "demo",
+      "profile_id": "chauvet-dj-slimpar-q12-ils-9ch",
+      "universe": 2,
+      "start_channel": 1
+    },
+    {
+      "id": "par2",
+      "name": "SlimPAR Q12 ILS 2",
+      "node_id": "demo",
+      "profile_id": "chauvet-dj-slimpar-q12-ils-9ch",
+      "universe": 2,
+      "start_channel": 10
+    },
+    {
+      "id": "par3",
+      "name": "SlimPAR Q12 ILS 3",
+      "node_id": "demo",
+      "profile_id": "chauvet-dj-slimpar-q12-ils-9ch",
+      "universe": 2,
+      "start_channel": 19
+    },
+    {
+      "id": "par4",
+      "name": "SlimPAR Q12 ILS 4",
+      "node_id": "demo",
+      "profile_id": "chauvet-dj-slimpar-q12-ils-9ch",
+      "universe": 2,
+      "start_channel": 28
+    },
+    {
+      "id": "sentinel1",
+      "name": "Sentinel Wash Q7Z ILS 1",
+      "node_id": "demo",
+      "profile_id": "chauvet-dj-sentinel-wash-q7z-ils-14ch",
+      "universe": 2,
+      "start_channel": 37
+    },
+    {
+      "id": "sentinel2",
+      "name": "Sentinel Wash Q7Z ILS 2",
+      "node_id": "demo",
+      "profile_id": "chauvet-dj-sentinel-wash-q7z-ils-14ch",
+      "universe": 2,
+      "start_channel": 51
+    },
+    {
+      "id": "kinta1",
+      "name": "Kinta FX ILS 1",
+      "node_id": "demo",
+      "profile_id": "chauvet-dj-kinta-fx-ils-9ch",
+      "universe": 2,
+      "start_channel": 65
+    },
+    {
+      "id": "kinta2",
+      "name": "Kinta FX ILS 2",
+      "node_id": "demo",
+      "profile_id": "chauvet-dj-kinta-fx-ils-9ch",
+      "universe": 2,
+      "start_channel": 74
+    }
+  ]
+}

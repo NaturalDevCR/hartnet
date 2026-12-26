@@ -176,3 +176,59 @@ async def test_availability_by_subscription(
         assert all(s.state == "unavailable" for s in hass.states.async_all("light"))
     finally:
         await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_motion_actions(hass, socket_enabled, aiohttp_client, tmp_path, sample_patch):
+    import json
+    from unittest.mock import Mock
+
+    from hartnet.server import STATIC
+    from homeassistant.exceptions import ServiceValidationError
+    from test_playback import stage_data
+
+    profile = json.loads((STATIC / "sentinel.json").read_text())["profiles"][0]
+    sample_patch["profiles"] = [profile]
+    node = sample_patch["nodes"][0]
+    node.update(host="127.0.0.1", port=19999)
+    sample_patch["fixtures"] = [
+        dict(id=key, name=key, node_id=node["id"], profile_id=profile["id"], universe=2, start_channel=addr)
+        for key, addr in [("left", 37), ("right", 51)]
+    ]
+    app = create_app(tmp_path / "project.json", TOKEN, project=sample_patch, bind_port=0)
+    client = await aiohttp_client(app)
+    engine = app[ENGINE]
+    engine.transport = Mock()
+    await engine.start()
+    entry = MockConfigEntry(
+        domain="hartnet",
+        title="Motion",
+        unique_id=sample_patch["id"],
+        data={"host": "127.0.0.1", "port": client.port, "token": TOKEN},
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    headers = {"Authorization": f"Bearer {TOKEN}"}
+    source = stage_data(entry.runtime_data.data["motion_signature"])
+    source["positions"][0]["look"][0].update(z=2.7, zoom=174)
+    source["programs"][0].update(loop=True)
+    for step in source["programs"][0]["steps"]:
+        step["hold"] = 2
+    assert (
+        await client.put("/api/stage", headers=headers, json=dict(stage=source, revision=""))
+    ).status == 200
+
+    async def invoke(action, **body):
+        await hass.services.async_call("hartnet", action, body, blocking=True)
+
+    try:
+        await invoke("recall_position", position="a", transition=0)
+        assert engine.states["left"]["values"]["zoom"] == 174
+        with pytest.raises(ServiceValidationError):
+            await invoke("recall_position", position="missing")
+        await invoke("play_program", program="ab", config_entry_id=entry.entry_id)
+        assert (await (await client.get("/api/motion", headers=headers)).json())["playing"]
+        await invoke("stop_program")
+        assert not (await (await client.get("/api/motion", headers=headers)).json())["playing"]
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)

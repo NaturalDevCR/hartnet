@@ -10,6 +10,15 @@
 6. Use host `127.0.0.1`, port `8099` and the same token. The app uses host networking.
 7. Stop the previous sender and review every slot before enabling output.
 
+### Light map
+
+Open **Light map** to place fixtures, edit controls and preview positions. Link both
+14-channel Sentinel Wash Q7Z ILS heads before recalling positions or running programs.
+The integration provides `hartnet.recall_position`, `hartnet.play_program` and
+`hartnet.stop_program`. Copy the ID from the position or program editor.
+Stopping cancels future steps and leaves the current target and effects in place.
+Export the map separately under **Room**. The app stores it in `/data/project.stage.json`.
+
 ### Upgrading to 0.5
 
 Stop output and check dimmer and color ranges before upgrading. The engine now honors the

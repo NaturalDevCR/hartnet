@@ -1,0 +1,106 @@
+{
+  "format": "hartnet-profiles",
+  "schema_version": 1,
+  "profiles": [
+    {
+      "id": "chauvet-dj-sentinel-wash-q7z-ils-14ch",
+      "name": "Chauvet DJ Sentinel Wash Q7Z ILS · 14 canales",
+      "manufacturer": "Chauvet DJ",
+      "model": "Sentinel Wash Q7Z ILS",
+      "mode": "14CH",
+      "attribution": "Chauvet DJ, Sentinel Wash Q7Z ILS, manual de usuario rev. 2, pág. 12. El canal 13 solo permite apagar el haz al mover la cabeza. Se excluyen los reinicios de motor. https://www.chauvetdj.com/wp-content/uploads/2026/02/Sentinel_Wash_Q7Z_ILS_UM_Rev2-1.pdf#page=16",
+      "controls": [
+        {
+          "id": "pan",
+          "name": "Pan · giro horizontal",
+          "kind": "number",
+          "slots": [1, 2],
+          "default": 32768,
+          "min": 0,
+          "max": 65535,
+          "unit": "DMX"
+        },
+        {
+          "id": "tilt",
+          "name": "Tilt · inclinación",
+          "kind": "number",
+          "slots": [3, 4],
+          "default": 32768,
+          "min": 0,
+          "max": 65535,
+          "unit": "DMX"
+        },
+        {
+          "id": "speed",
+          "name": "Velocidad de movimiento (rápido a lento)",
+          "kind": "number",
+          "slots": [5],
+          "default": 0,
+          "min": 0,
+          "max": 255,
+          "unit": "DMX"
+        },
+        {"id": "dimmer", "name": "Intensidad", "kind": "dimmer", "slots": [6], "default": 0},
+        {"id": "red", "name": "Rojo", "kind": "red", "slots": [7], "scale_by_brightness": false},
+        {"id": "green", "name": "Verde", "kind": "green", "slots": [8], "scale_by_brightness": false},
+        {"id": "blue", "name": "Azul", "kind": "blue", "slots": [9], "scale_by_brightness": false},
+        {"id": "white", "name": "Blanco", "kind": "white", "slots": [10], "scale_by_brightness": false},
+        {
+          "id": "strobe",
+          "name": "Estrobo (0–5 apagado, 6–255 lento a rápido)",
+          "kind": "number",
+          "slots": [11],
+          "default": 0,
+          "min": 0,
+          "max": 255,
+          "unit": "DMX"
+        },
+        {
+          "id": "zoom",
+          "name": "Zoom (haz ancho a estrecho)",
+          "kind": "number",
+          "slots": [12],
+          "default": 0,
+          "min": 0,
+          "max": 255,
+          "unit": "DMX"
+        },
+        {
+          "id": "blackout",
+          "name": "Apagar el haz durante el movimiento",
+          "kind": "switch",
+          "slots": [13],
+          "default": 0,
+          "min": 0,
+          "max": 8
+        },
+        {
+          "id": "macro",
+          "name": "Movimiento",
+          "kind": "select",
+          "slots": [14],
+          "default": 0,
+          "options": [
+            {"label": "Manual", "value": 0},
+            {"label": "Macro 1", "value": 8},
+            {"label": "Macro 2", "value": 24},
+            {"label": "Macro 3", "value": 40},
+            {"label": "Macro 4", "value": 56},
+            {"label": "Macro 5", "value": 72},
+            {"label": "Macro 6", "value": 88},
+            {"label": "Macro 7", "value": 104},
+            {"label": "Macro 8", "value": 120},
+            {"label": "Sonido 1", "value": 136},
+            {"label": "Sonido 2", "value": 152},
+            {"label": "Sonido 3", "value": 168},
+            {"label": "Sonido 4", "value": 184},
+            {"label": "Sonido 5", "value": 200},
+            {"label": "Sonido 6", "value": 216},
+            {"label": "Sonido 7", "value": 232},
+            {"label": "Sonido 8", "value": 248}
+          ]
+        }
+      ]
+    }
+  ]
+}
